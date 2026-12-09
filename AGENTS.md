@@ -6,15 +6,16 @@
 ## Required reading
 
 1. Read [`CONTEXT.md`](./CONTEXT.md) before planning or changing anything.
-2. Open only the supporting files in [`docs/`](./docs/) that are relevant to the task.
-3. If instructions here and project facts in `CONTEXT.md` appear inconsistent, preserve this file's workflow rules and flag the factual conflict rather than guessing.
+2. Read [`docs/PROGRESS.md`](./docs/PROGRESS.md) and [`docs/INTERFACES.md`](./docs/INTERFACES.md) for current task status, open questions, and module contracts.
+3. Open other supporting files in [`docs/`](./docs/) only when relevant to the task.
+4. If instructions here and project facts in `CONTEXT.md` appear inconsistent, preserve this file's workflow rules and flag the factual conflict rather than guessing.
 
 ## Working rules
 
 - Treat `CONTEXT.md` as the single source of truth for project scope, constraints, status and agreed technical direction.
 - Do not duplicate long project descriptions, architecture explanations or decisions in this file.
 - Before editing, inspect the existing repository and identify the smallest relevant change.
-- Do not create `frontend/`, `backend/`, `client/`, `server/` or other implementation directories until the project owner explicitly starts implementation and approves the structure.
+- Do not create new top-level implementation directories (`frontend/`, `client/`, `server/`, `app/`, etc.) beyond the approved structure recorded in `CONTEXT.md` until the project owner explicitly approves them.
 - Do not add dependencies, frameworks, services, infrastructure or features without a clear requirement.
 - Do not invent requirements, APIs, data, performance claims or completed work. Mark unresolved items as **TBD**.
 - Keep changes modular, readable, secure and testable. Prefer simple solutions over premature abstraction.
@@ -40,4 +41,6 @@ For each task:
 
 ## Repository state
 
-This is a documentation-first bootstrap repository. No application code or frontend/backend implementation exists yet.
+- `backend/` contains a working offline Python ISL-to-sentence prototype (MediaPipe Holistic, PyTorch `ISLNet`, OpenCV).
+- `docs/` contains `PROGRESS.md`, `INTERFACES.md`, `DECISIONS.md`, `DEVELOPMENT_ROADMAP.md`, and planning stubs (`APP_FLOW.md`, `BACKEND_SCHEMA.md`, `IMPLEMENTATION_PLAN.md`, `PRODUCT_REQUIREMENTS.md`, `TECHNICAL_REQUIREMENTS.md`, `UI_UX_DESIGN_BRIEF.md`).
+- `app/` (framework-free ES-module frontend) is approved in `CONTEXT.md` and awaiting implementation.
