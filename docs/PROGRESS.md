@@ -1,7 +1,7 @@
 # PROGRESS (source of truth, update after every task)
 
 ## Next action
-> P2-01: write `app/src/core/alerts.js` and its tests
+> P2-01: write `frontend/src/engine/core/alerts.js` and its tests
 
 ## Status
 | ID | Task | Status | Notes |
@@ -23,8 +23,7 @@
 | P8-01 | End-to-end integration & verification | todo | **TBD** |
 
 ## Decisions log
-- (Phase 0) Plumbing is framework-free ES modules in `app/src/core`
-- (Phase 0) Harness at `app/harness.html`, not `index.html`
+- (Integration) Engine plumbing moved to `frontend/src/engine/core` (`app/`, `harness.html`, and `vite-plugin-pwa` dropped)
 
 ## Open questions / blocked
 - Sound model choice (blocks P5)
