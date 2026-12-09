@@ -1,0 +1,156 @@
+import { useEffect } from 'react';
+import { FlashOverlay } from '../../components/alerts/FlashOverlay';
+import { ActionButton } from '../../components/buttons/ActionButton';
+import { Icon } from '../../components/common/Icon';
+import { AppShell } from '../../components/layout/AppShell';
+import { getSoundCategoryConfig } from '../../data/soundCategories';
+import { useApp } from '../../hooks/useApp';
+import {
+  isVibrationSupported,
+  stopVibration,
+  triggerVibration,
+} from '../../services/notifications/alertFeedbackService';
+
+export function AlertDetectedPage() {
+  const { activeAlert, dismissAlert, settings, navigate } = useApp();
+
+  useEffect(() => {
+    if (!activeAlert) {
+      navigate('alert-mode', { replace: true });
+      return;
+    }
+
+    const category = getSoundCategoryConfig(activeAlert.soundId);
+    if (settings.vibrationAlerts && isVibrationSupported()) {
+      triggerVibration(category.vibrationPattern);
+    }
+
+    return () => {
+      stopVibration();
+    };
+  }, [activeAlert, navigate, settings.vibrationAlerts]);
+
+  if (!activeAlert) {
+    return null;
+  }
+
+  const severityLabel =
+    activeAlert.severity === 'emergency'
+      ? 'EMERGENCY ALERT'
+      : activeAlert.severity === 'warning'
+        ? 'URGENT SOUND ALERT'
+        : 'SOUND ALERT';
+
+  const screenClass = [
+    'alert-detected-screen',
+    activeAlert.severity === 'emergency'
+      ? 'alert-detected-screen--emergency'
+      : activeAlert.severity === 'warning'
+        ? 'alert-detected-screen--warning'
+        : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const detectedTime = new Date(activeAlert.detectedAt).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const handleDismiss = () => {
+    stopVibration();
+    dismissAlert();
+  };
+
+  return (
+    <AppShell hideOfflineBanner>
+      <FlashOverlay
+        active={settings.flashAlerts}
+        severity={activeAlert.severity}
+      />
+
+      <section
+        className={screenClass}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="alert-detected-heading"
+        aria-describedby="alert-detected-guidance"
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 8,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span
+            className={`status-badge ${
+              activeAlert.severity === 'emergency'
+                ? 'status-badge--danger'
+                : activeAlert.severity === 'warning'
+                  ? 'status-badge--warning'
+                  : 'status-badge--coral'
+            }`}
+          >
+            <Icon name="warning" size={14} />
+            <span>{severityLabel}</span>
+          </span>
+
+          <span className="status-badge status-badge--neutral">
+            {detectedTime} •{' '}
+            {activeAlert.source === 'demo'
+              ? 'Demo'
+              : `${Math.round(activeAlert.confidence * 100)}%`}
+          </span>
+        </div>
+
+        <div className="alert-detected-hero">
+          <div className="alert-detected-icon" aria-hidden="true">
+            <Icon name={activeAlert.soundId} size={56} />
+          </div>
+
+          <h1 id="alert-detected-heading" className="alert-detected-title">
+            {activeAlert.alertTitle}
+          </h1>
+
+          <p
+            id="alert-detected-guidance"
+            style={{
+              fontSize: '1.125rem',
+              fontWeight: 600,
+              maxWidth: '30ch',
+              color: 'var(--color-text)',
+            }}
+          >
+            {activeAlert.guidance}
+          </p>
+
+          <div className="row-wrap" style={{ justifyContent: 'center' }}>
+            {settings.flashAlerts && (
+              <span className="status-badge status-badge--neutral">
+                Visual Flash On
+              </span>
+            )}
+            {settings.vibrationAlerts && isVibrationSupported() && (
+              <span className="status-badge status-badge--neutral">
+                Vibration Active
+              </span>
+            )}
+          </div>
+        </div>
+
+        <ActionButton
+          variant={activeAlert.severity === 'emergency' ? 'danger' : 'primary'}
+          fullWidth
+          large
+          onClick={handleDismiss}
+        >
+          <Icon name="check" size={22} />
+          <span>Dismiss Alert</span>
+        </ActionButton>
+      </section>
+    </AppShell>
+  );
+}
