@@ -1,0 +1,57 @@
+:root {
+  /* Official Sanket Brand Palette */
+  --color-deep-teal: #124c50;
+  --color-teal: #168c88;
+  --color-teal-soft: #e4f2f1;
+  --color-teal-border: #bfd9d7;
+  --color-coral: #ff806b;
+  --color-coral-soft: #fff0ed;
+  --color-coral-text: #a53523;
+  --color-bg: #f4f8f7;
+  --color-text: #243638;
+  --color-text-muted: #516668;
+  --color-white: #ffffff;
+  --color-border: #d7e3e2;
+
+  /* Semantic Colors */
+  --color-success: #21845a;
+  --color-success-soft: #e6f5ee;
+  --color-warning: #e9a23b;
+  --color-warning-soft: #fdf4e4;
+  --color-warning-text: #855208;
+  --color-emergency: #c93636;
+  --color-emergency-soft: #fdeaea;
+
+  /* Typography */
+  --font-sans:
+    'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, system-ui, sans-serif;
+
+  /* Radii */
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-pill: 9999px;
+
+  /* Shadows */
+  --shadow-sm: 0 2px 8px rgba(18, 76, 80, 0.06);
+  --shadow-md: 0 8px 24px rgba(18, 76, 80, 0.09);
+  --shadow-lg: 0 14px 34px rgba(18, 76, 80, 0.14);
+
+  /* Spacing & Touch Targets */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --touch-min: 48px;
+
+  /* Layout */
+  --app-max-width: 560px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
