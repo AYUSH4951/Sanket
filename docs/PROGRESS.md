@@ -6,13 +6,13 @@ After each task: run npm test and npm run build in frontend/, tick PROGRESS.md, 
 action, commit. If credits/tokens may run out, commit a working stub first.
 
 ## Next action
-> R2a: implement mic chunker (16 kHz, ~0.975s windows) under `frontend/src/engine/` with tests
+> R2b: hook up `engine/core/stabilizer.js` into the sound detection pipeline with tests
 
 ## Status
 | ID | Task | Status | Notes |
 |----|------|--------|-------|
 | R1 | Docs sync (`PROGRESS.md`, `AGENTS.md`, `CONTEXT.md`) | done | Replaced P0-P8 table; aligned docs with `frontend/` + `engine/` layout |
-| R2a | Mic chunker (16 kHz, ~0.975s windows) | todo | Audio resampling/windowing under `frontend/src/engine/` + tests |
+| R2a | Mic chunker (16 kHz, ~0.975s windows) | done | `engine/ml/audioChunker.js` + 4 tests passing |
 | R2b | Stabilizer hookup | todo | Wire `engine/core/stabilizer.js` into sound detection pipeline |
 | R2c | YAMNet model + class mapping | todo | Map YAMNet classes to Sanket sound categories |
 | R2d | Register via `registerSoundClassifier` | todo | Plug into `frontend/src/services/sound/soundAlertService.ts` |
