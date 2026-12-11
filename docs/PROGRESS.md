@@ -6,7 +6,7 @@ After each task: run npm test and npm run build in frontend/, tick PROGRESS.md, 
 action, commit. If credits/tokens may run out, commit a working stub first.
 
 ## Next action
-> R3c: build `frontend/src/engine/ml/signPredictor.ts` adapter (`predictSign(frame)` + demo fallback) and register via `registerSignModelPredictor()` in `register.ts`
+> R4a: precache offline models/WASM in `frontend/public/sw.js` / precache manifest
 
 ## Status
 | ID | Task | Status | Notes |
@@ -18,7 +18,7 @@ action, commit. If credits/tokens may run out, commit a working stub first.
 | R2d | Register via `registerSoundClassifier` | done | `engine/ml/soundClassifier.js`, `engine/register.ts`, imported in `main.tsx` + 2 tests passing |
 | R3a | Python sign server | done | `backend/server.py` (`/health`, `/ws/sign`), `backend/requirements.txt`, `backend/README.md` |
 | R3b | Sign client via `registerSignModelPredictor` | done | `engine/ml/signClient.ts` (`VITE_SIGN_SERVER_URL`, reconnect, `"server not reachable"`) + 2 tests passing |
-| R3c | Adapter (gesture-level to `predictSign`) | todo | Bridge sequence/gesture windowing to `predictSign(frame)` contract |
+| R3c | Adapter (gesture-level to `predictSign`) | done | `engine/ml/signPredictor.ts` + registered in `engine/register.ts` (3 tests passing) |
 | R4a | Precache models/WASM | todo | Include offline model/WASM assets in `public/sw.js` / precache manifest |
 | R4b | STT online-only label | todo | Surface online-only constraint for browser `SpeechRecognition` |
 | R4c | Airplane-mode test notes | todo | Verify offline PWA behavior and document results |
