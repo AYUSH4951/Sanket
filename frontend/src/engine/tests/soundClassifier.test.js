@@ -1,0 +1,78 @@
+import { describe, it, expect, vi } from 'vitest';
+import { createSoundClassifier } from '../ml/soundClassifier.js';
+
+describe('ml/soundClassifier', () => {
+  it('calls onDetect only for selectedSounds after stabilizer accepts', async () => {
+    let capturedOnChunk = null;
+    const disconnect = vi.fn();
+    const dispose = vi.fn();
+
+    const predictions = [
+      { soundId: 'doorbell', confidence: 0.9 }, // ignored: not in selectedSounds
+      { soundId: 'fire-alarm', confidence: 0.8 }, // window 1 (streak 1)
+      { soundId: 'fire-alarm', confidence: 0.85 }, // window 2 -> accepted!
+    ];
+
+    const hook = createSoundClassifier({
+      classifierFactory: () => ({
+        init: async () => {},
+        classify: async () => predictions.shift() ?? null,
+        dispose,
+      }),
+      connectChunker: ({ onChunk }) => {
+        capturedOnChunk = onChunk;
+        return disconnect;
+      },
+    });
+
+    const onDetect = vi.fn();
+    const cleanup = hook({}, 48000, ['fire-alarm'], onDetect);
+
+    await capturedOnChunk(new Float32Array(15600));
+    await capturedOnChunk(new Float32Array(15600));
+    expect(onDetect).not.toHaveBeenCalled();
+
+    await capturedOnChunk(new Float32Array(15600));
+    expect(onDetect).toHaveBeenCalledTimes(1);
+    expect(onDetect.mock.calls[0][0]).toMatchObject({
+      soundId: 'fire-alarm',
+      confidence: 0.85,
+      source: 'model',
+    });
+
+    cleanup();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores late classifications after cleanup is called', async () => {
+    let capturedOnChunk = null;
+    let resolveClassify = null;
+
+    const hook = createSoundClassifier({
+      classifierFactory: () => ({
+        init: async () => {},
+        classify: () => new Promise((r) => { resolveClassify = r; }),
+        dispose: vi.fn(),
+      }),
+      stabilizerFactory: () => ({
+        push: (c) => ({ ...c, timestamp: 1, source: 'model' }),
+        reset: vi.fn(),
+      }),
+      connectChunker: ({ onChunk }) => {
+        capturedOnChunk = onChunk;
+        return vi.fn();
+      },
+    });
+
+    const onDetect = vi.fn();
+    const cleanup = hook({}, 48000, ['doorbell'], onDetect);
+
+    const pending = capturedOnChunk(new Float32Array(15600));
+    cleanup();
+    resolveClassify({ soundId: 'doorbell', confidence: 0.95 });
+    await pending;
+
+    expect(onDetect).not.toHaveBeenCalled();
+  });
+});
