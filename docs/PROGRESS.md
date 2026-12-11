@@ -1,34 +1,41 @@
-# PROGRESS (source of truth, update after every task)
+# PROGRESS (single handoff & source of truth)
+
+## Resume protocol
+Read AGENTS.md, CONTEXT.md, docs/PROGRESS.md. Continue from Next action. One task at a time.
+After each task: run npm test and npm run build in frontend/, tick PROGRESS.md, update Next
+action, commit. If credits/tokens may run out, commit a working stub first.
 
 ## Next action
-> P2-01: write `frontend/src/engine/core/alerts.js` and its tests
+> R4a: precache offline models/WASM in `frontend/public/sw.js` / precache manifest
 
 ## Status
 | ID | Task | Status | Notes |
 |----|------|--------|-------|
-| P0-01 | `docs/INTERFACES.md` | done | Contracts for bus, alerts, speech, soundDetector, signSession, storage |
-| P0-02 | Update `AGENTS.md` / `CONTEXT.md` | done | Added `DECISIONS.md` and `DEVELOPMENT_ROADMAP.md` |
-| P1-01 | Minimal `app/` scaffold | done | `package.json`, `vite.config.js`, `vitest.config.js`, `.gitignore`, `harness.html`, `tools/harness/main.js` |
-| P1-02 | `src/core/bus.js` + tests | done | `on(event, fn)` returns unsubscribe, `emit`, `off` (4 tests passing) |
-| P1-03 | `src/core/storage.js` + tests | done | Versioned `localStorage` (`schemaVersion`, defaults, fallback, 4 tests passing) |
-| P1-04 | `src/core/stabilizer.js` + tests | done | `createStabilizer` with injected clock (4 tests passing) |
-| P1-05 | `src/core/permissions.js` + tests | done | `checkPermission` / `requestPermission` + `perm:change` (5 tests passing) |
-| P1-06 | `src/core/capabilities.js` + tests | done | Browser API & secure-context detection (3 tests passing) |
-| P1-07 | Harness page | done | Displays capabilities, settings, and camera/mic permission controls; `vite build` & 20 tests passing |
-| P1-08 | `docs/FRONTEND_HANDOFF.md` | done | Teammate ownership, React setup, core imports, `INTERFACES.md` |
-| P2-01 | `core/alerts.js` | todo | `triggerAlert`, `clearAlert` |
-| P3-01 | `core/speech.js` | todo | `speak`, `stopSpeaking`, `getVoices`, `startCaptions`, `sttCapabilities` |
-| P5-01 | `ml/soundDetector.js` | blocked | Sound model choice (**TBD**) |
-| P7-01 | `ml/signSession.js` | blocked | Sign inference: server bridge vs ONNX export (**TBD**) |
-| P8-01 | End-to-end integration & verification | todo | **TBD** |
+| R1 | Docs sync (`PROGRESS.md`, `AGENTS.md`, `CONTEXT.md`) | done | Replaced P0-P8 table; aligned docs with `frontend/` + `engine/` layout |
+| R2a | Mic chunker (16 kHz, ~0.975s windows) | done | `engine/ml/audioChunker.js` + 4 tests passing |
+| R2b | Stabilizer hookup | done | `engine/ml/soundStabilizer.js` wrapping `core/stabilizer.js` + 2 tests passing |
+| R2c | YAMNet model + class mapping | done | `engine/ml/yamnetModel.js` + 4 tests passing (mock fallback when TF.js/model files absent) |
+| R2d | Register via `registerSoundClassifier` | done | `engine/ml/soundClassifier.js`, `engine/register.ts`, imported in `main.tsx` + 2 tests passing |
+| R3a | Python sign server | done | `backend/server.py` (`/health`, `/ws/sign`), `backend/requirements.txt`, `backend/README.md` |
+| R3b | Sign client via `registerSignModelPredictor` | done | `engine/ml/signClient.ts` (`VITE_SIGN_SERVER_URL`, reconnect, `"server not reachable"`) + 2 tests passing |
+| R3c | Adapter (gesture-level to `predictSign`) | done | `engine/ml/signPredictor.ts` + registered in `engine/register.ts` (3 tests passing) |
+| R4a | Precache models/WASM | todo | Include offline model/WASM assets in `public/sw.js` / precache manifest |
+| R4b | STT online-only label | todo | Surface online-only constraint for browser `SpeechRecognition` |
+| R4c | Airplane-mode test notes | todo | Verify offline PWA behavior and document results |
+| R5 | README + demo script | todo | Update root `README.md` and prepare end-to-end demo script |
 
 ## Decisions log
-- (Integration) Engine plumbing moved to `frontend/src/engine/core` (`app/`, `harness.html`, and `vite-plugin-pwa` dropped)
+- `frontend/` (Payal, TypeScript, `services/*`) is the product; `engine/` (`frontend/src/engine/`) provides parts only.
+- `app/`, `harness`, and `vite-plugin-pwa` are dropped (using `frontend/vite.config.ts` `sanketPrecachePlugin` + `public/sw.js`).
+- Integration plugs in via `registerSoundClassifier` and `registerSignModelPredictor` without rewriting Payal's `services/*`.
 
 ## Open questions / blocked
-- Sound model choice (blocks P5)
-- Sign inference: server bridge vs ONNX export (blocks P7)
-- STT: Web Speech (online) vs Vosk (offline)
+- Sound model choice (blocks R2c): `@tensorflow/tfjs` and self-hosted YAMNet files (`frontend/public/models/yamnet/model.json`) are not bundled yet; `yamnetModel.js` uses a safe mock behind the same interface until weights are added.
+- Sign inference location: server vs ONNX (blocks R3a/R3b)
+- STT engine: Web Speech (online) vs Vosk (offline)
 
 ## Known issues
 - None recorded yet.
+
+## Tech debt
+- Convert R2 engine JS files to TS (optional)

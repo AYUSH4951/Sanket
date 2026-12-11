@@ -42,5 +42,6 @@ For each task:
 ## Repository state
 
 - `backend/` contains a working offline Python ISL-to-sentence prototype (MediaPipe Holistic, PyTorch `ISLNet`, OpenCV).
-- `frontend/` is the approved React + TypeScript PWA; the framework-free ES-module engine lives in `frontend/src/engine/` (`app/`, `harness.html`, and `vite-plugin-pwa` are dropped).
-- `docs/` contains `PROGRESS.md`, `INTERFACES.md`, `DECISIONS.md`, `DEVELOPMENT_ROADMAP.md`, `FRONTEND_HANDOFF.md`, and planning stubs (`APP_FLOW.md`, `BACKEND_SCHEMA.md`, `IMPLEMENTATION_PLAN.md`, `PRODUCT_REQUIREMENTS.md`, `TECHNICAL_REQUIREMENTS.md`, `UI_UX_DESIGN_BRIEF.md`).
+- `frontend/` is the approved React + TypeScript PWA product (`pages/`, `components/`, `context/`, `hooks/`, `services/`, `styles/`, `public/sw.js`).
+- `frontend/src/engine/` contains framework-free ES-module parts (`core/*`, `tests/*`) that plug into `frontend/src/services/` via `registerSoundClassifier` and `registerSignModelPredictor` (`app/`, `harness`, and `vite-plugin-pwa` are dropped).
+- `docs/` contains `PROGRESS.md` (single handoff file), `INTERFACES.md`, `DECISIONS.md`, `DEVELOPMENT_ROADMAP.md`, `FRONTEND_HANDOFF.md`, and planning stubs (`APP_FLOW.md`, `BACKEND_SCHEMA.md`, `IMPLEMENTATION_PLAN.md`, `PRODUCT_REQUIREMENTS.md`, `TECHNICAL_REQUIREMENTS.md`, `UI_UX_DESIGN_BRIEF.md`).

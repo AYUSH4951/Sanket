@@ -22,6 +22,24 @@ Or from `C:\Users\User\Desktop\ISL\backend`:
 
 *(If you have multiple cameras, pass `--camera 1`. To verify setup without opening a webcam, pass `--check`.)*
 
+### WebSocket Sign Server (for Frontend Integration)
+
+Install dependencies:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+```
+
+Start the FastAPI WebSocket server from `backend/`:
+
+```powershell
+cd backend
+..\.venv\Scripts\python.exe -m uvicorn server:app --host 0.0.0.0 --port 8000
+```
+
+- Health check: `GET http://localhost:8000/health`
+- WebSocket endpoint: `ws://localhost:8000/ws/sign` (accepts binary JPEG frames and returns `{state: "IDLE" | "SIGNING" | "PROCESSING", word?, confidence?, sentence?}`).
+
 ---
 
 ## How Hands-Free Mode Works
