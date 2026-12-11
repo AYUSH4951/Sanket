@@ -19,6 +19,7 @@ action, commit. If credits/tokens may run out, commit a working stub first.
 | R3a | Python sign server | done | `backend/server.py` (`/health`, `/ws/sign`), `backend/requirements.txt`, `backend/README.md` |
 | R3b | Sign client via `registerSignModelPredictor` | done | `engine/ml/signClient.ts` (`VITE_SIGN_SERVER_URL`, reconnect, `"server not reachable"`) + 2 tests passing |
 | R3c | Adapter (gesture-level to `predictSign`) | done | `engine/ml/signPredictor.ts` + registered in `engine/register.ts` (3 tests passing) |
+| S1 | Continuous STT with auto-restart | done | `services/speech/speechRecognitionService.ts`: auto-restart, error handling, mic cleanup |
 | R4a | Precache models/WASM | todo | Include offline model/WASM assets in `public/sw.js` / precache manifest |
 | R4b | STT online-only label | todo | Surface online-only constraint for browser `SpeechRecognition` |
 | R4c | Airplane-mode test notes | todo | Verify offline PWA behavior and document results |
