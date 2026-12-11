@@ -6,7 +6,7 @@ After each task: run npm test and npm run build in frontend/, tick PROGRESS.md, 
 action, commit. If credits/tokens may run out, commit a working stub first.
 
 ## Next action
-> R3a: expose `backend/` `ISLNet` inference over a local Python sign server
+> R3b: build `frontend/src/engine/ml/signClient.ts` (WebSocket client with `VITE_SIGN_SERVER_URL`, reconnect, and `"server not reachable"` state) + tests
 
 ## Status
 | ID | Task | Status | Notes |
@@ -16,7 +16,7 @@ action, commit. If credits/tokens may run out, commit a working stub first.
 | R2b | Stabilizer hookup | done | `engine/ml/soundStabilizer.js` wrapping `core/stabilizer.js` + 2 tests passing |
 | R2c | YAMNet model + class mapping | done | `engine/ml/yamnetModel.js` + 4 tests passing (mock fallback when TF.js/model files absent) |
 | R2d | Register via `registerSoundClassifier` | done | `engine/ml/soundClassifier.js`, `engine/register.ts`, imported in `main.tsx` + 2 tests passing |
-| R3a | Python sign server | todo | Expose `backend/` `ISLNet` inference over local HTTP/WS |
+| R3a | Python sign server | done | `backend/server.py` (`/health`, `/ws/sign`), `backend/requirements.txt`, `backend/README.md` |
 | R3b | Sign client via `registerSignModelPredictor` | todo | Plug into `frontend/src/services/signRecognition/signRecognitionService.ts` |
 | R3c | Adapter (gesture-level to `predictSign`) | todo | Bridge sequence/gesture windowing to `predictSign(frame)` contract |
 | R4a | Precache models/WASM | todo | Include offline model/WASM assets in `public/sw.js` / precache manifest |
