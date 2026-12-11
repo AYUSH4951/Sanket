@@ -6,7 +6,7 @@ After each task: run npm test and npm run build in frontend/, tick PROGRESS.md, 
 action, commit. If credits/tokens may run out, commit a working stub first.
 
 ## Next action
-> R2c: add YAMNet model + class mapping (`doorbell`, `baby-cry`, `vehicle-horn`, `fire-alarm`) with tests
+> R2d: register sound classifier via `registerSoundClassifier` (`frontend/src/engine/register.ts` imported in `main.tsx`) with tests
 
 ## Status
 | ID | Task | Status | Notes |
@@ -14,7 +14,7 @@ action, commit. If credits/tokens may run out, commit a working stub first.
 | R1 | Docs sync (`PROGRESS.md`, `AGENTS.md`, `CONTEXT.md`) | done | Replaced P0-P8 table; aligned docs with `frontend/` + `engine/` layout |
 | R2a | Mic chunker (16 kHz, ~0.975s windows) | done | `engine/ml/audioChunker.js` + 4 tests passing |
 | R2b | Stabilizer hookup | done | `engine/ml/soundStabilizer.js` wrapping `core/stabilizer.js` + 2 tests passing |
-| R2c | YAMNet model + class mapping | todo | Map YAMNet classes to Sanket sound categories |
+| R2c | YAMNet model + class mapping | done | `engine/ml/yamnetModel.js` + 4 tests passing (mock fallback when TF.js/model files absent) |
 | R2d | Register via `registerSoundClassifier` | todo | Plug into `frontend/src/services/sound/soundAlertService.ts` |
 | R3a | Python sign server | todo | Expose `backend/` `ISLNet` inference over local HTTP/WS |
 | R3b | Sign client via `registerSignModelPredictor` | todo | Plug into `frontend/src/services/signRecognition/signRecognitionService.ts` |
@@ -30,7 +30,7 @@ action, commit. If credits/tokens may run out, commit a working stub first.
 - Integration plugs in via `registerSoundClassifier` and `registerSignModelPredictor` without rewriting Payal's `services/*`.
 
 ## Open questions / blocked
-- Sound model choice (blocks R2c)
+- Sound model choice (blocks R2c): `@tensorflow/tfjs` and self-hosted YAMNet files (`frontend/public/models/yamnet/model.json`) are not bundled yet; `yamnetModel.js` uses a safe mock behind the same interface until weights are added.
 - Sign inference location: server vs ONNX (blocks R3a/R3b)
 - STT engine: Web Speech (online) vs Vosk (offline)
 
