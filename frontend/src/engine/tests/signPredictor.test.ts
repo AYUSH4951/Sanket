@@ -46,6 +46,22 @@ describe('ml/signPredictor', () => {
     });
   });
 
+  it('waits briefly while connecting instead of flashing demo fallback', async () => {
+    let status: 'connecting' | 'connected' = 'connecting';
+    const client = makeMockClient({
+      getStatus: () => status,
+      isConnected: () => status === 'connected',
+      getLastMessage: () => ({ state: 'IDLE' }),
+    });
+    setTimeout(() => {
+      status = 'connected';
+    }, 30);
+
+    const predict = createSignPredictor({ client, connectTimeoutMs: 500 });
+    const res = await predict({ width: 640, height: 480, timestamp: 1 });
+    expect(res).toEqual({ label: 'Show a sign...', confidence: 0 });
+  });
+
   it('encodes frames and maps server word/sentence/state responses', async () => {
     let lastMsg: SignServerMessage | null = { state: 'SIGNING' };
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff]);

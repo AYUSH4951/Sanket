@@ -8,7 +8,7 @@ describe('ml/soundClassifier', () => {
     const dispose = vi.fn();
 
     const predictions = [
-      { soundId: 'doorbell', confidence: 0.9 }, // ignored: not in selectedSounds
+      { soundId: 'doorbell', confidence: 0.9 }, // ignored (streak 1, off-category)
       { soundId: 'fire-alarm', confidence: 0.8 }, // window 1 (streak 1)
       { soundId: 'fire-alarm', confidence: 0.85 }, // window 2 -> accepted!
     ];
@@ -43,6 +43,45 @@ describe('ml/soundClassifier', () => {
     cleanup();
     expect(disconnect).toHaveBeenCalledTimes(1);
     expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('emits category-off via onOtherSound without calling onDetect', async () => {
+    let capturedOnChunk = null;
+    const onOtherSound = vi.fn();
+    const onDetect = vi.fn();
+
+    const predictions = [
+      { soundId: 'doorbell', confidence: 0.88 },
+      { soundId: 'doorbell', confidence: 0.91 },
+    ];
+
+    const hook = createSoundClassifier({
+      classifierFactory: () => ({
+        init: async () => {},
+        classify: async () => predictions.shift() ?? null,
+        dispose: vi.fn(),
+      }),
+      connectChunker: ({ onChunk }) => {
+        capturedOnChunk = onChunk;
+        return vi.fn();
+      },
+      onOtherSound,
+    });
+
+    const cleanup = hook({}, 48000, ['fire-alarm'], onDetect);
+
+    await capturedOnChunk(new Float32Array(15600));
+    await capturedOnChunk(new Float32Array(15600));
+
+    expect(onDetect).not.toHaveBeenCalled();
+    expect(onOtherSound).toHaveBeenCalledTimes(1);
+    expect(onOtherSound).toHaveBeenCalledWith({
+      kind: 'category-off',
+      soundId: 'doorbell',
+      label: 'Doorbell',
+    });
+
+    cleanup();
   });
 
   it('ignores late classifications after cleanup is called', async () => {

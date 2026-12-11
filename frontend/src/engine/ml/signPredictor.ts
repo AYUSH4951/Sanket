@@ -8,6 +8,7 @@ export type FrameEncoder = (imageData: ImageData) => Promise<Blob | ArrayBuffer 
 export interface SignPredictorOptions {
   client?: SignClient;
   encodeFrame?: FrameEncoder;
+  connectTimeoutMs?: number;
 }
 
 async function defaultEncodeFrame(imageData: ImageData): Promise<Blob | null> {
@@ -28,6 +29,19 @@ function demoFallback(): SignPrediction {
   return { label: sample.label, confidence: sample.confidence };
 }
 
+async function waitForConnection(client: SignClient, timeoutMs: number): Promise<boolean> {
+  if (client.isConnected()) return true;
+  if (client.getStatus() === 'server not reachable') return false;
+
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    if (client.isConnected()) return true;
+    if (client.getStatus() === 'server not reachable') return false;
+  }
+  return client.isConnected();
+}
+
 /**
  * Create a SignModelPredictor bridging `predictSign(frame)` to the WebSocket
  * sign server client, falling back to demo mode when the server is unreachable.
@@ -35,6 +49,7 @@ function demoFallback(): SignPrediction {
 export function createSignPredictor(options: SignPredictorOptions = {}): SignModelPredictor {
   const client = options.client ?? createSignClient();
   const encodeFrame = options.encodeFrame ?? defaultEncodeFrame;
+  const connectTimeoutMs = options.connectTimeoutMs ?? 1200;
 
   return async function predictSignAdapter(frame: SignFrameInput): Promise<SignPrediction> {
     if (frame.demoLabel) {
@@ -49,7 +64,8 @@ export function createSignPredictor(options: SignPredictorOptions = {}): SignMod
       client.connect();
     }
 
-    if (!client.isConnected()) {
+    const connected = await waitForConnection(client, connectTimeoutMs);
+    if (!connected) {
       return demoFallback();
     }
 

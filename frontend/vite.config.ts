@@ -44,4 +44,8 @@ function sanketPrecachePlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), sanketPrecachePlugin()],
+  server: {
+    host: '0.0.0.0',
+    allowedHosts: ['.trycloudflare.com'],
+  },
 });

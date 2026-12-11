@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionButton } from '../../components/buttons/ActionButton';
 import { Icon, type IconName } from '../../components/common/Icon';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -9,8 +9,10 @@ import {
   getSoundCategoryConfig,
   SOUND_CATEGORIES,
 } from '../../data/soundCategories';
+import { subscribeOtherSound } from '../../engine/ml/otherSoundBus';
 import { useApp } from '../../hooks/useApp';
 import { useWakeLock } from '../../hooks/useWakeLock';
+import { triggerVibration } from '../../services/notifications/alertFeedbackService';
 import { queryMediaPermission } from '../../services/permissions/permissionsService';
 import {
   isMicrophoneSupported,
@@ -37,6 +39,14 @@ export function AlertModePage() {
   const [monitoring, setMonitoring] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [otherNotice, setOtherNotice] = useState<string | null>(null);
+  const monitoringRef = useRef(false);
+  const vibrationEnabledRef = useRef(settings.vibrationAlerts);
+  const noticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    vibrationEnabledRef.current = settings.vibrationAlerts;
+  }, [settings.vibrationAlerts]);
 
   const micSupported = isMicrophoneSupported();
   const modelConnected = isSoundModelConnected();
@@ -55,6 +65,7 @@ export function AlertModePage() {
     (event: SoundDetectionEvent) => {
       stopListening();
       setMonitoring(false);
+      setOtherNotice(null);
       const category = getSoundCategoryConfig(event.soundId);
       triggerAlert({
         soundId: category.id,
@@ -71,11 +82,44 @@ export function AlertModePage() {
   );
 
   useEffect(() => {
+    monitoringRef.current = monitoring;
+    if (!monitoring && noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+  }, [monitoring]);
+
+  useEffect(() => {
     void queryMediaPermission('microphone').then(setPermission);
-    const unsubscribe = subscribeAudioLevel(setAudioLevel);
+    const unsubscribeLevel = subscribeAudioLevel(setAudioLevel);
+    const unsubscribeOther = subscribeOtherSound((notice) => {
+      if (!monitoringRef.current) return;
+      const text =
+        notice.kind === 'category-off'
+          ? `${notice.label} heard (alert off)`
+          : notice.brightness === 'high'
+            ? 'High-pitched sound detected nearby'
+            : 'Loud sound detected nearby';
+
+      setOtherNotice(text);
+      if (vibrationEnabledRef.current) {
+        triggerVibration([200]);
+      }
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+      noticeTimerRef.current = window.setTimeout(() => {
+        setOtherNotice(null);
+        noticeTimerRef.current = null;
+      }, 5000);
+    });
 
     return () => {
-      unsubscribe();
+      unsubscribeLevel();
+      unsubscribeOther();
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
       stopListening();
     };
   }, []);
@@ -86,6 +130,7 @@ export function AlertModePage() {
     if (monitoring) {
       stopListening();
       setMonitoring(false);
+      setOtherNotice(null);
       return;
     }
 
@@ -232,6 +277,17 @@ export function AlertModePage() {
         {errorMsg && (
           <div className="feedback-note feedback-note--danger" role="alert">
             {errorMsg}
+          </div>
+        )}
+
+        {otherNotice && (
+          <div
+            className="feedback-note feedback-note--warning"
+            role="status"
+            aria-live="polite"
+            style={{ fontSize: '1.125rem', fontWeight: 700 }}
+          >
+            {otherNotice}
           </div>
         )}
       </section>
