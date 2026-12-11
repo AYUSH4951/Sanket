@@ -36,3 +36,6 @@ action, commit. If credits/tokens may run out, commit a working stub first.
 
 ## Known issues
 - None recorded yet.
+
+## Tech debt
+- Convert R2 engine JS files to TS (optional)
