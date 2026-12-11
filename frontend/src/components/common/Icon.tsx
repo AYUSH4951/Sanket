@@ -23,7 +23,10 @@ export type IconName =
   | 'check'
   | 'flip'
   | 'refresh'
-  | 'warning';
+  | 'warning'
+  | 'pin'
+  | 'plus'
+  | 'keyboard';
 
 interface IconProps {
   name: IconName;
@@ -243,6 +246,31 @@ export function Icon({ name, size = 24, className }: IconProps) {
           <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
           <line x1="12" y1="9" x2="12" y2="13" />
           <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+      );
+    case 'pin':
+      return (
+        <svg {...common}>
+          <path d="M12 17v5" />
+          <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+        </svg>
+      );
+    case 'plus':
+      return (
+        <svg {...common}>
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+      );
+    case 'keyboard':
+      return (
+        <svg {...common}>
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <line x1="6" y1="10" x2="6.01" y2="10" />
+          <line x1="10" y1="10" x2="10.01" y2="10" />
+          <line x1="14" y1="10" x2="14.01" y2="10" />
+          <line x1="18" y1="10" x2="18.01" y2="10" />
+          <line x1="7" y1="15" x2="17" y2="15" />
         </svg>
       );
   }

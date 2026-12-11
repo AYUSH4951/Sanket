@@ -1,21 +1,24 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   DEFAULT_MODEL_URL,
+  MUSIC_INDEX,
+  SILENCE_INDEX,
+  SPEECH_INDEX,
   YAMNET_CLASS_MAP,
   createYamnetClassifier,
   mapYamnetScores,
 } from '../ml/yamnetModel.js';
 
 describe('ml/yamnetModel', () => {
-  it('maps YAMNet class indices to Sanket sound IDs', () => {
+  it('maps exact 0-based YAMNet class indices to Sanket sound IDs', () => {
     const scores = new Float32Array(521);
-    scores[348] = 0.78; // Doorbell
-    scores[21] = 0.42; // Baby cry
+    scores[349] = 0.78; // Doorbell
+    scores[20] = 0.42; // Baby cry
     const r1 = mapYamnetScores(scores);
     expect(r1?.soundId).toBe('doorbell');
     expect(r1?.confidence).toBeCloseTo(0.78, 5);
 
-    scores[389] = 0.91; // Fire alarm
+    scores[394] = 0.91; // Fire alarm
     const r2 = mapYamnetScores(scores);
     expect(r2?.soundId).toBe('fire-alarm');
     expect(r2?.confidence).toBeCloseTo(0.91, 5);
@@ -25,7 +28,26 @@ describe('ml/yamnetModel', () => {
     expect(r3?.soundId).toBe('vehicle-horn');
     expect(r3?.confidence).toBeCloseTo(0.95, 5);
 
-    expect(Object.values(YAMNET_CLASS_MAP)).toContain('baby-cry');
+    expect(YAMNET_CLASS_MAP[20]).toBe('baby-cry');
+    expect(YAMNET_CLASS_MAP[393]).toBe('fire-alarm');
+    expect(YAMNET_CLASS_MAP[350]).toBe('doorbell');
+  });
+
+  it('rejects silence and speech/music-dominated frames to prevent misfires', () => {
+    const silent = new Float32Array(521);
+    silent[SILENCE_INDEX] = 0.7;
+    silent[349] = 0.4;
+    expect(mapYamnetScores(silent)).toBeNull();
+
+    const speechy = new Float32Array(521);
+    speechy[SPEECH_INDEX] = 0.8;
+    speechy[20] = 0.45; // Baby cry overshadowed by normal speech
+    expect(mapYamnetScores(speechy)).toBeNull();
+
+    const musical = new Float32Array(521);
+    musical[MUSIC_INDEX] = 0.85;
+    musical[349] = 0.5;
+    expect(mapYamnetScores(musical)).toBeNull();
   });
 
   it('returns null for empty or zeroed score vectors', () => {
@@ -33,37 +55,51 @@ describe('ml/yamnetModel', () => {
     expect(mapYamnetScores(new Float32Array(521))).toBeNull();
   });
 
-  it('falls back to mock mode when TF.js or self-hosted model is unavailable', async () => {
-    const clf = createYamnetClassifier();
+  it('falls back to mock mode when TF.js is null or model load fails', async () => {
+    const clf = createYamnetClassifier({ tf: null });
     await clf.init();
     expect(clf.isMock).toBe(true);
     expect(await clf.classify(new Float32Array(15600))).toBeNull();
     clf.dispose();
   });
 
-  it('runs inference through TF.js graph model when provided', async () => {
+  it('skips TF.js inference on quiet chunks below RMS gate', async () => {
+    const predict = vi.fn();
+    const mockTf = {
+      loadGraphModel: vi.fn().mockResolvedValue({ predict, dispose: vi.fn() }),
+      tensor1d: vi.fn(),
+    };
+    const clf = createYamnetClassifier({ modelUrl: DEFAULT_MODEL_URL, tf: mockTf });
+    const quiet = new Float32Array(15600).fill(0.001);
+    expect(await clf.classify(quiet)).toBeNull();
+    expect(predict).not.toHaveBeenCalled();
+  });
+
+  it('runs inference through TF.js graph model when audio exceeds RMS gate', async () => {
     const scores = new Float32Array(521);
-    scores[21] = 0.87;
+    scores[20] = 0.87;
     const disposeTensor = vi.fn();
     const disposeModel = vi.fn();
     const mockTf = {
       loadGraphModel: vi.fn().mockResolvedValue({
-        predict: vi.fn(() => ({
-          data: vi.fn().mockResolvedValue(scores),
-          dispose: disposeTensor,
-        })),
+        predict: vi.fn(() => [
+          { data: vi.fn().mockResolvedValue(scores), dispose: disposeTensor },
+          { dispose: disposeTensor },
+        ]),
         dispose: disposeModel,
       }),
       tensor1d: vi.fn(() => ({ dispose: disposeTensor })),
     };
 
     const clf = createYamnetClassifier({ modelUrl: DEFAULT_MODEL_URL, tf: mockTf });
-    const result = await clf.classify(new Float32Array(15600));
+    const loud = new Float32Array(15600).fill(0.2);
+    const result = await clf.classify(loud);
 
     expect(mockTf.loadGraphModel).toHaveBeenCalledWith(DEFAULT_MODEL_URL);
     expect(clf.isMock).toBe(false);
     expect(result?.soundId).toBe('baby-cry');
     expect(result?.confidence).toBeCloseTo(0.87, 5);
+    expect(disposeTensor).toHaveBeenCalledTimes(3); // input + 2 output tensors
 
     clf.dispose();
     expect(disposeModel).toHaveBeenCalledTimes(1);

@@ -12,12 +12,12 @@
 
 ## Approved Tools & Stack
 - **Backend (`backend/`)**: Python 3.11+ (`.venv/`), `mediapipe>=0.10.14`, `torch>=2.1.0`, `opencv-python>=4.8.0`, `numpy>=1.24.0`.
-- **Frontend (`frontend/`)**: React 19, TypeScript, Vite 8 (`sanketPrecachePlugin` + `public/sw.js`), Oxlint, Vitest + jsdom (`frontend/vitest.config.ts`).
+- **Frontend (`frontend/`)**: React 19, TypeScript, Vite 8 (`sanketPrecachePlugin` + `public/sw.js`), `@tensorflow/tfjs` + self-hosted YAMNet (`public/models/yamnet/`), Oxlint, Vitest + jsdom (`frontend/vitest.config.ts`).
 - **Engine (`frontend/src/engine/`)**: Framework-free ES modules (`core/`, `tests/`).
 - **Unresolved / TBD** (from `docs/PROGRESS.md`):
-  - Sound model choice — **TBD**
-  - Sign inference location: server vs. ONNX — **TBD**
-  - STT engine: Web Speech (online) vs. Vosk (offline) — **TBD**
+  - Sound model choice — **YAMNet TF.js (offline, bundled at `frontend/public/models/yamnet/`)**
+  - Sign inference location: server vs. ONNX — **TBD** (currently FastAPI WebSocket `backend/server.py`)
+  - STT engine: Web Speech (online) vs. Vosk (offline) — **TBD** (currently browser Web Speech, marked online-only)
 
 ## Current Status & Source Documents
 - Single handoff & task status: [`docs/PROGRESS.md`](./docs/PROGRESS.md)

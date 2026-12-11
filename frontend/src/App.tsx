@@ -9,6 +9,7 @@ import { SignToSpeechPage } from './pages/SignToSpeech/SignToSpeechPage';
 import { SpeechToTextPage } from './pages/SpeechToText/SpeechToTextPage';
 import { SplashPage } from './pages/Splash/SplashPage';
 import { TalkModePage } from './pages/TalkMode/TalkModePage';
+import { TypeToTalkPage } from './pages/TypeToTalk/TypeToTalkPage';
 
 function ScreenRouter() {
   const { screen } = useApp();
@@ -26,6 +27,8 @@ function ScreenRouter() {
       return <SpeechToTextPage />;
     case 'quick-phrases':
       return <QuickPhrasesPage />;
+    case 'type-to-talk':
+      return <TypeToTalkPage />;
     case 'alert-mode':
       return <AlertModePage />;
     case 'alert-detected':

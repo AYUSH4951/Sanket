@@ -6,16 +6,16 @@ import { createStabilizer } from '../core/stabilizer.js';
  * matching windows, and per-sound cooldown, emitting `SoundDetectionEvent` objects.
  *
  * @param {object} [options]
- * @param {number} [options.minConfidence=0.55]
- * @param {number} [options.consecutive=2]
- * @param {number} [options.cooldownMs=3000]
+ * @param {number} [options.minConfidence=0.35]
+ * @param {number} [options.consecutive=3]
+ * @param {number} [options.cooldownMs=5000]
  * @param {() => number} [options.now]
  * @param {string[]} [options.selectedSounds]
  */
 export function createSoundStabilizer({
-  minConfidence = 0.55,
-  consecutive = 2,
-  cooldownMs = 3000,
+  minConfidence = 0.35,
+  consecutive = 3,
+  cooldownMs = 5000,
   now = () => Date.now(),
   selectedSounds,
 } = {}) {

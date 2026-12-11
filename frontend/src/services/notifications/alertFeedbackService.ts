@@ -21,3 +21,43 @@ export function stopVibration(): void {
     // Ignore vibration errors
   }
 }
+
+export async function requestAlertNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
+  if (typeof window === 'undefined' || typeof Notification === 'undefined') {
+    return 'unsupported';
+  }
+  if (Notification.permission !== 'default') {
+    return Notification.permission;
+  }
+  try {
+    return await Notification.requestPermission();
+  } catch {
+    return Notification.permission;
+  }
+}
+
+export async function sendBrowserAlertNotification(
+  title: string,
+  body: string,
+  tag: string,
+): Promise<void> {
+  if (
+    typeof window === 'undefined' ||
+    typeof Notification === 'undefined' ||
+    Notification.permission !== 'granted'
+  ) {
+    return;
+  }
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title, { body, tag, requireInteraction: true });
+        return;
+      }
+    }
+    new Notification(title, { body, tag });
+  } catch {
+    // Ignore browser notification restrictions
+  }
+}

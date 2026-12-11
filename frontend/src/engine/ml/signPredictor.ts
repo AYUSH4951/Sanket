@@ -3,7 +3,9 @@ import type { SignFrameInput, SignModelPredictor, SignPrediction } from '../../t
 import { createSignClient } from './signClient.ts';
 import type { SignClient } from './signClient.ts';
 
-export type FrameEncoder = (imageData: ImageData) => Promise<Blob | ArrayBuffer | Uint8Array<ArrayBuffer> | null>;
+export type FrameEncoder = (
+  imageData: ImageData,
+) => Promise<Blob | ArrayBuffer | Uint8Array<ArrayBuffer> | null>;
 
 export interface SignPredictorOptions {
   client?: SignClient;
@@ -24,14 +26,14 @@ async function defaultEncodeFrame(imageData: ImageData): Promise<Blob | null> {
   });
 }
 
-function demoFallback(): SignPrediction {
-  const sample = DEMO_ISL_SIGNS[0];
-  return { label: sample.label, confidence: sample.confidence };
-}
-
-async function waitForConnection(client: SignClient, timeoutMs: number): Promise<boolean> {
+async function waitForConnection(
+  client: SignClient,
+  timeoutMs: number,
+): Promise<boolean> {
   if (client.isConnected()) return true;
-  if (client.getStatus() === 'server not reachable') return false;
+  if (client.getStatus() === 'server not reachable' || timeoutMs <= 0) {
+    return false;
+  }
 
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -44,14 +46,18 @@ async function waitForConnection(client: SignClient, timeoutMs: number): Promise
 
 /**
  * Create a SignModelPredictor bridging `predictSign(frame)` to the WebSocket
- * sign server client, falling back to demo mode when the server is unreachable.
+ * sign server client. Never fabricates live predictions when the server is offline.
  */
-export function createSignPredictor(options: SignPredictorOptions = {}): SignModelPredictor {
+export function createSignPredictor(
+  options: SignPredictorOptions = {},
+): SignModelPredictor {
   const client = options.client ?? createSignClient();
   const encodeFrame = options.encodeFrame ?? defaultEncodeFrame;
   const connectTimeoutMs = options.connectTimeoutMs ?? 1200;
 
-  return async function predictSignAdapter(frame: SignFrameInput): Promise<SignPrediction> {
+  return async function predictSignAdapter(
+    frame: SignFrameInput,
+  ): Promise<SignPrediction> {
     if (frame.demoLabel) {
       const match = DEMO_ISL_SIGNS.find((item) => item.label === frame.demoLabel);
       return {
@@ -65,8 +71,15 @@ export function createSignPredictor(options: SignPredictorOptions = {}): SignMod
     }
 
     const connected = await waitForConnection(client, connectTimeoutMs);
+    const status = client.getStatus();
+    if (status === 'server not reachable') {
+      throw new Error(
+        'Sign server is not reachable. Start backend/server.py or use Demo Mode samples below.',
+      );
+    }
+
     if (!connected) {
-      return demoFallback();
+      return { label: 'Connecting to sign server...', confidence: 0 };
     }
 
     if (frame.imageData) {
@@ -81,7 +94,11 @@ export function createSignPredictor(options: SignPredictorOptions = {}): SignMod
       return { label: 'Show a sign...', confidence: 0 };
     }
     if (msg.sentence) {
-      return { label: msg.sentence, confidence: msg.confidence ?? 0.9 };
+      return {
+        label: msg.sentence,
+        confidence: msg.confidence ?? 0.9,
+        ...(msg.final ? { isFinal: true } : {}),
+      };
     }
     if (msg.word) {
       return { label: msg.word, confidence: msg.confidence ?? 0.85 };

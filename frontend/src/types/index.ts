@@ -5,6 +5,7 @@ export type ScreenId =
   | 'sign-to-speech'
   | 'speech-to-text'
   | 'quick-phrases'
+  | 'type-to-talk'
   | 'alert-mode'
   | 'alert-detected'
   | 'settings';
@@ -46,6 +47,9 @@ export interface QuickPhrase {
   spokenText: Record<LanguageCode, string>;
   category: 'emergency' | 'medical' | 'daily';
   urgent?: boolean;
+  custom?: boolean;
+  pinned?: boolean;
+  createdAt?: number;
 }
 
 export interface LanguageOption {
@@ -68,6 +72,7 @@ export interface AppSettings {
   voiceOutput: boolean;
   vibrationAlerts: boolean;
   flashAlerts: boolean;
+  autoMonitorAlerts: boolean;
   enabledSounds: Record<SoundCategoryId, boolean>;
 }
 
@@ -82,6 +87,7 @@ export interface SignFrameInput {
 export interface SignPrediction {
   label: string;
   confidence: number;
+  isFinal?: boolean;
 }
 
 export type SignModelPredictor = (

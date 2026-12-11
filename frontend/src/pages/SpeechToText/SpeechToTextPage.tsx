@@ -154,6 +154,10 @@ export function SpeechToTextPage() {
                 : 'neutral'
           }
         />
+        <StatusBadge
+          label={isOnline ? 'Online Only (Web Speech)' : 'Offline (STT Paused)'}
+          tone={isOnline ? 'neutral' : 'warning'}
+        />
       </div>
 
       {!supported && (

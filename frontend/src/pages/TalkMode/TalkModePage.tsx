@@ -52,8 +52,16 @@ export function TalkModePage() {
           variant="sub"
           icon="phrases"
           title="Quick Phrases"
-          description="Tap large buttons for urgent or everyday phrases to show and speak aloud."
+          description="Tap large buttons for urgent, everyday, or your own pinned custom phrases."
           onClick={() => navigate('quick-phrases')}
+        />
+
+        <ModeCard
+          variant="sub"
+          icon="keyboard"
+          title="Type to Speak & Reply"
+          description="Type any sentence to speak aloud offline, or let a listener type a large-text reply."
+          onClick={() => navigate('type-to-talk')}
         />
       </section>
     </AppShell>

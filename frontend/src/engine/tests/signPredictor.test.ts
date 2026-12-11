@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest';
-import { DEMO_ISL_SIGNS } from '../../services/signRecognition/signRecognitionService.ts';
 import type { SignClient, SignServerMessage } from '../ml/signClient.ts';
 import { createSignPredictor } from '../ml/signPredictor.ts';
 
@@ -32,34 +31,43 @@ describe('ml/signPredictor', () => {
     expect(client.connect).not.toHaveBeenCalled();
   });
 
-  it('falls back to demo mode when the sign server is not reachable', async () => {
+  it('throws an explicit error when the sign server is not reachable', async () => {
     const client = makeMockClient({
       getStatus: () => 'server not reachable',
       isConnected: () => false,
     });
     const predict = createSignPredictor({ client });
 
-    const res = await predict({ width: 640, height: 480, timestamp: 1 });
-    expect(res).toEqual({
-      label: DEMO_ISL_SIGNS[0].label,
-      confidence: DEMO_ISL_SIGNS[0].confidence,
-    });
+    await expect(
+      predict({ width: 640, height: 480, timestamp: 1 }),
+    ).rejects.toThrow(/not reachable/i);
   });
 
-  it('waits briefly while connecting instead of flashing demo fallback', async () => {
-    let status: 'connecting' | 'connected' = 'connecting';
+  it('reports connecting status while WebSocket handshake is pending', async () => {
     const client = makeMockClient({
-      getStatus: () => status,
-      isConnected: () => status === 'connected',
-      getLastMessage: () => ({ state: 'IDLE' }),
+      getStatus: () => 'connecting',
+      isConnected: () => false,
+    });
+    const predict = createSignPredictor({ client, connectTimeoutMs: 0 });
+
+    const res = await predict({ width: 640, height: 480, timestamp: 1 });
+    expect(res).toEqual({ label: 'Connecting to sign server...', confidence: 0 });
+  });
+
+  it('waits briefly for WebSocket handshake to finish before failing or giving status', async () => {
+    let ready = false;
+    const client = makeMockClient({
+      getStatus: () => (ready ? 'connected' : 'connecting'),
+      isConnected: () => ready,
+      getLastMessage: () => (ready ? { state: 'SIGNING' } : null),
     });
     setTimeout(() => {
-      status = 'connected';
-    }, 30);
+      ready = true;
+    }, 50);
 
     const predict = createSignPredictor({ client, connectTimeoutMs: 500 });
     const res = await predict({ width: 640, height: 480, timestamp: 1 });
-    expect(res).toEqual({ label: 'Show a sign...', confidence: 0 });
+    expect(res).toEqual({ label: 'Signing...', confidence: 0 });
   });
 
   it('encodes frames and maps server word/sentence/state responses', async () => {
@@ -73,8 +81,14 @@ describe('ml/signPredictor', () => {
       encodeFrame: vi.fn(async () => jpeg),
     });
 
-    const fakeImageData = { width: 2, height: 2, data: new Uint8ClampedArray(16) } as ImageData;
-    expect(await predict({ imageData: fakeImageData, width: 2, height: 2, timestamp: 1 })).toEqual({
+    const fakeImageData = {
+      width: 2,
+      height: 2,
+      data: new Uint8ClampedArray(16),
+    } as ImageData;
+    expect(
+      await predict({ imageData: fakeImageData, width: 2, height: 2, timestamp: 1 }),
+    ).toEqual({
       label: 'Signing...',
       confidence: 0,
     });
@@ -90,6 +104,13 @@ describe('ml/signPredictor', () => {
     expect(await predict({ width: 2, height: 2, timestamp: 3 })).toEqual({
       label: 'Hello friend.',
       confidence: 0.93,
+    });
+
+    lastMsg = { state: 'IDLE', sentence: 'Hello friend.', confidence: 0.93, final: true };
+    expect(await predict({ width: 2, height: 2, timestamp: 4 })).toEqual({
+      label: 'Hello friend.',
+      confidence: 0.93,
+      isFinal: true,
     });
   });
 });

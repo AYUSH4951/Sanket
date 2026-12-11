@@ -31,12 +31,15 @@ export function SignToSpeechPage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const loopTimerRef = useRef<number | null>(null);
+  const inFlightRef = useRef(false);
+  const lastSpokenFinalRef = useRef<string | null>(null);
 
   const [permission, setPermission] = useState<PermissionStateValue>('unknown');
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [cameraActive, setCameraActive] = useState(false);
   const [recognizing, setRecognizing] = useState(false);
   const [prediction, setPrediction] = useState<SignPrediction | null>(null);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
   const [predictionSource, setPredictionSource] = useState<
     'model' | 'demo' | null
   >(null);
@@ -52,6 +55,9 @@ export function SignToSpeechPage() {
       window.clearInterval(loopTimerRef.current);
       loopTimerRef.current = null;
     }
+    inFlightRef.current = false;
+    lastSpokenFinalRef.current = null;
+    setLiveStatus(null);
     setRecognizing(false);
   }, []);
 
@@ -116,6 +122,29 @@ export function SignToSpeechPage() {
     }
   };
 
+  const speakOutLoud = useCallback(
+    (text: string) => {
+      if (!text.trim()) return;
+      if (!settings.voiceOutput) {
+        setSpeakFeedback('Voice output is turned off in Settings.');
+        return;
+      }
+      if (!isTtsSupported()) {
+        setSpeakFeedback('Text-to-speech is not supported in this browser.');
+        return;
+      }
+
+      setSpeakFeedback(null);
+      speakText(text, {
+        lang: languageOption.ttsLang,
+        onStart: () => setSpeakFeedback('Speaking aloud...'),
+        onEnd: () => setSpeakFeedback(null),
+        onError: (reason) => setSpeakFeedback(reason),
+      });
+    },
+    [languageOption.ttsLang, settings.voiceOutput],
+  );
+
   const handleToggleRecognition = async () => {
     setStatusError(null);
     if (recognizing) {
@@ -135,25 +164,48 @@ export function SignToSpeechPage() {
     }
 
     const runSingleInference = async () => {
-      if (!videoRef.current || !canvasRef.current) return;
+      if (inFlightRef.current || !videoRef.current || !canvasRef.current) return;
       const frame = captureVideoFrame(videoRef.current, canvasRef.current);
       if (!frame) return;
+      inFlightRef.current = true;
       try {
         const result = await predictSign(frame);
-        setPrediction(result);
-        setPredictionSource('model');
+        if (result.confidence > 0) {
+          setPrediction(result);
+          setPredictionSource('model');
+          setLiveStatus(null);
+          if (result.isFinal) {
+            if (
+              settings.voiceOutput &&
+              isTtsSupported() &&
+              lastSpokenFinalRef.current !== result.label
+            ) {
+              lastSpokenFinalRef.current = result.label;
+              speakOutLoud(result.label);
+            }
+          } else {
+            lastSpokenFinalRef.current = null;
+          }
+        } else {
+          if (result.label === 'Signing...') {
+            lastSpokenFinalRef.current = null;
+          }
+          setLiveStatus(result.label);
+        }
       } catch (err) {
         setStatusError(
           err instanceof Error ? err.message : 'Sign prediction failed.',
         );
         stopRecognitionLoop();
+      } finally {
+        inFlightRef.current = false;
       }
     };
 
     await runSingleInference();
     loopTimerRef.current = window.setInterval(() => {
       void runSingleInference();
-    }, 850);
+    }, 110);
   };
 
   const handleDemoSample = async (label: string) => {
@@ -176,22 +228,7 @@ export function SignToSpeechPage() {
 
   const handleSpeakPrediction = () => {
     if (!prediction?.label) return;
-    if (!settings.voiceOutput) {
-      setSpeakFeedback('Voice output is turned off in Settings.');
-      return;
-    }
-    if (!isTtsSupported()) {
-      setSpeakFeedback('Text-to-speech is not supported in this browser.');
-      return;
-    }
-
-    setSpeakFeedback(null);
-    speakText(prediction.label, {
-      lang: languageOption.ttsLang,
-      onStart: () => setSpeakFeedback('Speaking aloud...'),
-      onEnd: () => setSpeakFeedback(null),
-      onError: (reason) => setSpeakFeedback(reason),
-    });
+    speakOutLoud(prediction.label);
   };
 
   const recognitionStatusLabel = !cameraSupported
@@ -244,6 +281,10 @@ export function SignToSpeechPage() {
                 ? 'danger'
                 : 'neutral'
           }
+        />
+        <StatusBadge
+          label={settings.voiceOutput ? 'Auto-Speak On' : 'Auto-Speak Off'}
+          tone={settings.voiceOutput ? 'success' : 'neutral'}
         />
       </div>
 
@@ -347,8 +388,21 @@ export function SignToSpeechPage() {
         </div>
 
         <p className="prediction-box__text">
-          {prediction ? prediction.label : 'Waiting for sign input...'}
+          {prediction
+            ? prediction.label
+            : liveStatus || 'Waiting for sign input...'}
         </p>
+        {prediction && liveStatus && (
+          <p
+            style={{
+              fontSize: '0.8125rem',
+              fontWeight: 600,
+              color: 'var(--color-text-muted)',
+            }}
+          >
+            {liveStatus}
+          </p>
+        )}
 
         <div className="row-actions">
           <ActionButton
@@ -362,7 +416,9 @@ export function SignToSpeechPage() {
           <ActionButton
             variant="ghost"
             onClick={() => {
+              lastSpokenFinalRef.current = null;
               setPrediction(null);
+              setLiveStatus(null);
               setPredictionSource(null);
               setSpeakFeedback(null);
             }}
@@ -386,7 +442,7 @@ export function SignToSpeechPage() {
         )}
       </section>
 
-      {!modelConnected && (
+      {(!modelConnected || statusError) && (
         <section
           className="surface-card surface-card--coral"
           aria-label="ISL Demo Mode"
@@ -395,7 +451,9 @@ export function SignToSpeechPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Icon name="warning" size={20} />
             <h2 style={{ fontSize: '1rem', fontWeight: 800 }}>
-              Demo Mode — ISL Model Not Yet Connected
+              {modelConnected
+                ? 'Demo Fallback — Sign Server Offline'
+                : 'Demo Mode — ISL Model Not Yet Connected'}
             </h2>
           </div>
           <p style={{ fontSize: '0.875rem', lineHeight: 1.45 }}>

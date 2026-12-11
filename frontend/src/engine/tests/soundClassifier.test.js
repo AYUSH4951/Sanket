@@ -2,15 +2,17 @@ import { describe, it, expect, vi } from 'vitest';
 import { createSoundClassifier } from '../ml/soundClassifier.js';
 
 describe('ml/soundClassifier', () => {
-  it('calls onDetect only for selectedSounds after stabilizer accepts', async () => {
+  it('calls onDetect only for selectedSounds after 3 consecutive stabilized windows', async () => {
     let capturedOnChunk = null;
+    let capturedHopSize = null;
     const disconnect = vi.fn();
     const dispose = vi.fn();
 
     const predictions = [
-      { soundId: 'doorbell', confidence: 0.9 }, // ignored (streak 1, off-category)
-      { soundId: 'fire-alarm', confidence: 0.8 }, // window 1 (streak 1)
-      { soundId: 'fire-alarm', confidence: 0.85 }, // window 2 -> accepted!
+      { soundId: 'doorbell', confidence: 0.9 }, // ignored: not in selectedSounds
+      { soundId: 'fire-alarm', confidence: 0.8 }, // window 1
+      { soundId: 'fire-alarm', confidence: 0.85 }, // window 2
+      { soundId: 'fire-alarm', confidence: 0.88 }, // window 3 -> accepted!
     ];
 
     const hook = createSoundClassifier({
@@ -19,15 +21,18 @@ describe('ml/soundClassifier', () => {
         classify: async () => predictions.shift() ?? null,
         dispose,
       }),
-      connectChunker: ({ onChunk }) => {
+      connectChunker: ({ onChunk, hopSize }) => {
         capturedOnChunk = onChunk;
+        capturedHopSize = hopSize;
         return disconnect;
       },
     });
 
     const onDetect = vi.fn();
     const cleanup = hook({}, 48000, ['fire-alarm'], onDetect);
+    expect(capturedHopSize).toBe(7800);
 
+    await capturedOnChunk(new Float32Array(15600));
     await capturedOnChunk(new Float32Array(15600));
     await capturedOnChunk(new Float32Array(15600));
     expect(onDetect).not.toHaveBeenCalled();
@@ -36,7 +41,7 @@ describe('ml/soundClassifier', () => {
     expect(onDetect).toHaveBeenCalledTimes(1);
     expect(onDetect.mock.calls[0][0]).toMatchObject({
       soundId: 'fire-alarm',
-      confidence: 0.85,
+      confidence: 0.88,
       source: 'model',
     });
 
@@ -53,6 +58,7 @@ describe('ml/soundClassifier', () => {
     const predictions = [
       { soundId: 'doorbell', confidence: 0.88 },
       { soundId: 'doorbell', confidence: 0.91 },
+      { soundId: 'doorbell', confidence: 0.93 },
     ];
 
     const hook = createSoundClassifier({
@@ -70,6 +76,7 @@ describe('ml/soundClassifier', () => {
 
     const cleanup = hook({}, 48000, ['fire-alarm'], onDetect);
 
+    await capturedOnChunk(new Float32Array(15600));
     await capturedOnChunk(new Float32Array(15600));
     await capturedOnChunk(new Float32Array(15600));
 

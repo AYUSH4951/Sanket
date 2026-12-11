@@ -11,6 +11,7 @@ export interface SignServerMessage {
   word?: string;
   confidence?: number;
   sentence?: string;
+  final?: boolean;
 }
 
 export interface SignClientOptions {
@@ -35,7 +36,14 @@ export interface SignClient {
 export function getDefaultSignServerUrl(): string {
   const envUrl = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env
     ?.VITE_SIGN_SERVER_URL;
-  return envUrl && envUrl.trim().length > 0 ? envUrl.trim() : 'ws://localhost:8000/ws/sign';
+  if (envUrl && envUrl.trim().length > 0) {
+    return envUrl.trim();
+  }
+  if (typeof window !== 'undefined' && window.location?.host) {
+    const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${wsProto}//${window.location.host}/ws/sign`;
+  }
+  return 'ws://localhost:8000/ws/sign';
 }
 
 export function createSignClient(options: SignClientOptions = {}): SignClient {
@@ -109,7 +117,17 @@ export function createSignClient(options: SignClientOptions = {}): SignClient {
       try {
         const parsed = JSON.parse(event.data) as SignServerMessage;
         if (parsed && typeof parsed.state === 'string') {
-          lastMessage = parsed;
+          const isBareIdleHeartbeat =
+            parsed.state === 'IDLE' &&
+            !parsed.word &&
+            !parsed.sentence &&
+            !parsed.final;
+          const hasLatchedResult = Boolean(
+            lastMessage && (lastMessage.word || lastMessage.sentence || lastMessage.final),
+          );
+          if (!isBareIdleHeartbeat || !hasLatchedResult) {
+            lastMessage = parsed;
+          }
           onMessage?.(parsed);
         }
       } catch {

@@ -6,7 +6,7 @@ After each task: run npm test and npm run build in frontend/, tick PROGRESS.md, 
 action, commit. If credits/tokens may run out, commit a working stub first.
 
 ## Next action
-> R4a: precache offline models/WASM in `frontend/public/sw.js` / precache manifest
+> Run live device QA on Alert Mode (doorbell, baby cry, vehicle horn, fire alarm) and Sign-to-Speech WebSocket server, and evaluate Capacitor native wrapper if screen-off background mic monitoring is required.
 
 ## Status
 | ID | Task | Status | Notes |
@@ -14,30 +14,33 @@ action, commit. If credits/tokens may run out, commit a working stub first.
 | R1 | Docs sync (`PROGRESS.md`, `AGENTS.md`, `CONTEXT.md`) | done | Replaced P0-P8 table; aligned docs with `frontend/` + `engine/` layout |
 | R2a | Mic chunker (16 kHz, ~0.975s windows) | done | `engine/ml/audioChunker.js` + 4 tests passing |
 | R2b | Stabilizer hookup | done | `engine/ml/soundStabilizer.js` wrapping `core/stabilizer.js` + 2 tests passing |
-| R2c | YAMNet model + class mapping | done | `engine/ml/yamnetModel.js` + 4 tests passing (mock fallback when TF.js/model files absent) |
-| R2d | Register via `registerSoundClassifier` | done | `engine/ml/soundClassifier.js`, `engine/register.ts`, imported in `main.tsx` + 2 tests passing |
-| R3a | Python sign server | done | `backend/server.py` (`/health`, `/ws/sign`), `backend/requirements.txt`, `backend/README.md` |
+| R2c | YAMNet model + class mapping | done | `engine/ml/yamnetModel.js` + `@tensorflow/tfjs` + self-hosted `public/models/yamnet/` (verified 0-based indices, RMS gate, speech/music suppression, 6 tests) |
+| R2d | Register via `registerSoundClassifier` | done | `engine/ml/soundClassifier.js` (`hopSize=7800`, 3-hit stabilizer), `engine/register.ts`, `AlertModePage.tsx` (auto-resume + notifications) |
+| R3a | Python sign server | done | `backend/server.py` (`/health`, `/ws/sign`, path-safe imports, browser FPS tuning), `backend/requirements.txt`, `backend/README.md` |
 | R3b | Sign client via `registerSignModelPredictor` | done | `engine/ml/signClient.ts` (`VITE_SIGN_SERVER_URL`, reconnect, `"server not reachable"`) + 2 tests passing |
-| R3c | Adapter (gesture-level to `predictSign`) | done | `engine/ml/signPredictor.ts` + registered in `engine/register.ts` (3 tests passing) |
-| S1 | Continuous STT with auto-restart | done | `services/speech/speechRecognitionService.ts`: auto-restart, error handling, mic cleanup |
-| A1 | Unknown & off-category sound notices + vibration | done | `engine/ml/otherSoundMonitor.ts`, `otherSoundBus.ts`, `soundClassifier.js`, `AlertModePage.tsx` (6 tests passing) |
-| R4a | Precache models/WASM | todo | Include offline model/WASM assets in `public/sw.js` / precache manifest |
-| R4b | STT online-only label | todo | Surface online-only constraint for browser `SpeechRecognition` |
-| R4c | Airplane-mode test notes | todo | Verify offline PWA behavior and document results |
-| R5 | README + demo script | todo | Update root `README.md` and prepare end-to-end demo script |
+| R3c | Adapter (gesture-level to `predictSign`) | done | `engine/ml/signPredictor.ts` + `SignToSpeechPage.tsx` (~9 FPS streaming, no fake Hello fallback, status separated from speakable prediction, `waitForConnection` handshake wait) |
+| S1 | Continuous STT with auto-restart | done | `services/speech/speechRecognitionService.ts`: auto-restart (`RESTART_DELAY_MS = 250`), loop guard, Alert Mode mic cleanup |
+| A1 | Unknown & off-category sound notices + vibration | done | `engine/ml/otherSoundMonitor.ts`, `otherSoundBus.ts`, `soundClassifier.js`, `AlertModePage.tsx` (warning banner + `[200]` vibration) |
+| R4a | Precache models/WASM | done | Updated `frontend/public/sw.js` (`sanket-app-shell-v2`) with `/models/` and `.wasm` cache-first support + `precache-manifest.json` |
+| R4b | STT online-only label | done | Added explicit `Online Only (Web Speech)` / `Offline (STT Paused)` badge in `SpeechToTextPage.tsx` |
+| R4c | Airplane-mode test notes | done | Documented offline PWA verification steps and capabilities in root `README.md` |
+| R5 | README + demo script | done | Updated root `README.md` with backend/frontend setup, demo flow, and offline notes |
+| R6 | Custom Quick Phrases + Type & Reply | done | `customPhrasesService.ts`, upgraded `QuickPhrasesPage.tsx` (create/pin/delete), and `TypeToTalkPage.tsx` (Type to Speak + Listener Reply) + 3 unit tests |
 
 ## Decisions log
 - `frontend/` (Payal, TypeScript, `services/*`) is the product; `engine/` (`frontend/src/engine/`) provides parts only.
 - `app/`, `harness`, and `vite-plugin-pwa` are dropped (using `frontend/vite.config.ts` `sanketPrecachePlugin` + `public/sw.js`).
 - Integration plugs in via `registerSoundClassifier` and `registerSignModelPredictor` without rewriting Payal's `services/*`.
+- `register.ts` probes `/models/yamnet/model.json` before registering `soundClassifier` so Alert Mode accurately shows Demo Mode until real YAMNet weights are bundled.
 
 ## Open questions / blocked
-- Sound model choice (blocks R2c): `@tensorflow/tfjs` and self-hosted YAMNet files (`frontend/public/models/yamnet/model.json`) are not bundled yet; `yamnetModel.js` uses a safe mock behind the same interface until weights are added.
-- Sign inference location: server vs ONNX (blocks R3a/R3b)
-- STT engine: Web Speech (online) vs Vosk (offline)
+- Background mic when phone screen is off: Web browsers/PWAs suspend `getUserMedia` when backgrounded or locked; requires a native Capacitor Android Foreground Service if 24/7 screen-off listening is needed.
+- Sign inference location: server (`backend/server.py` over WebSocket) vs in-browser ONNX/MediaPipe.
+- STT engine: Web Speech (online) vs Vosk (offline).
 
 ## Known issues
 - None recorded yet.
 
 ## Tech debt
 - Convert R2 engine JS files to TS (optional)
+- Upgrade `audioChunker.js` from `ScriptProcessorNode` to `AudioWorkletNode` (optional)

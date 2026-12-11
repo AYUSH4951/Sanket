@@ -71,6 +71,7 @@ export function createSoundClassifier({
     const disconnect = connectChunker({
       analyser,
       sampleRate,
+      hopSize: 7800,
       onChunk: async (chunk) => {
         if (stopped) return;
         const candidate = await model.classify(chunk);

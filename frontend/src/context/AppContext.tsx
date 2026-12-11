@@ -28,6 +28,7 @@ const VALID_SCREENS = new Set<ScreenId>([
   'sign-to-speech',
   'speech-to-text',
   'quick-phrases',
+  'type-to-talk',
   'alert-mode',
   'alert-detected',
   'settings',

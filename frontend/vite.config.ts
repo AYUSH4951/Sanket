@@ -41,11 +41,25 @@ function sanketPrecachePlugin(): Plugin {
   };
 }
 
+const backendProxy = {
+  '/ws/sign': {
+    target: 'http://127.0.0.1:8000',
+    ws: true,
+  },
+  '/health': {
+    target: 'http://127.0.0.1:8000',
+  },
+};
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), sanketPrecachePlugin()],
   server: {
     host: '0.0.0.0',
     allowedHosts: ['.trycloudflare.com'],
+    proxy: backendProxy,
+  },
+  preview: {
+    proxy: backendProxy,
   },
 });

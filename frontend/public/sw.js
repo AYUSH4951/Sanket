@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sanket-app-shell-v1';
+const CACHE_NAME = 'sanket-app-shell-v2';
 
 const FALLBACK_SHELL_URLS = [
   '/',
@@ -10,6 +10,10 @@ const FALLBACK_SHELL_URLS = [
   '/icons/icon-maskable-512.png',
   '/icons/apple-touch-icon.png',
 ];
+
+function isModelOrWasmAsset(pathname) {
+  return pathname.startsWith('/models/') || pathname.endsWith('.wasm');
+}
 
 async function getPrecacheUrls() {
   try {
@@ -109,7 +113,8 @@ self.addEventListener('fetch', (event) => {
         }
         return networkResponse;
       } catch {
-        return new Response('', { status: 504 });
+        const status = isModelOrWasmAsset(url.pathname) ? 404 : 504;
+        return new Response('', { status });
       }
     })(),
   );

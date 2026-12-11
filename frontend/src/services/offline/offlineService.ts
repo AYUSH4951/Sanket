@@ -1,4 +1,5 @@
 import type { AppSettings } from '../../types';
+import { CUSTOM_PHRASES_STORAGE_KEY } from '../phrases/customPhrasesService';
 
 const SETTINGS_STORAGE_KEY = 'sanket.settings.v1';
 
@@ -7,6 +8,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceOutput: true,
   vibrationAlerts: true,
   flashAlerts: true,
+  autoMonitorAlerts: false,
   enabledSounds: {
     doorbell: true,
     'baby-cry': true,
@@ -40,6 +42,10 @@ export function loadSettings(): AppSettings {
         typeof parsed.flashAlerts === 'boolean'
           ? parsed.flashAlerts
           : DEFAULT_SETTINGS.flashAlerts,
+      autoMonitorAlerts:
+        typeof parsed.autoMonitorAlerts === 'boolean'
+          ? parsed.autoMonitorAlerts
+          : DEFAULT_SETTINGS.autoMonitorAlerts,
       enabledSounds: {
         ...DEFAULT_SETTINGS.enabledSounds,
         ...(parsed.enabledSounds ?? {}),
@@ -63,6 +69,7 @@ export async function clearCachedAppData(): Promise<void> {
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.removeItem(SETTINGS_STORAGE_KEY);
+      window.localStorage.removeItem(CUSTOM_PHRASES_STORAGE_KEY);
     } catch {
       // Ignore storage errors
     }

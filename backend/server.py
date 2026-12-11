@@ -5,7 +5,13 @@ from __future__ import annotations
 
 import base64
 import json
+import pathlib
+import sys
 import time
+
+_BACKEND_DIR = str(pathlib.Path(__file__).resolve().parent)
+if _BACKEND_DIR not in sys.path:
+    sys.path.insert(0, _BACKEND_DIR)
 
 import cv2
 import mediapipe as mp
@@ -19,17 +25,20 @@ from recognizer import SignRecognizer
 from run_camera import (
     END_PAUSE_SEC,
     MAX_CAPTURE_FRAMES,
-    MIN_CAPTURE_FRAMES,
     MIN_COMMIT_CONF,
     SENTENCE_IDLE_TIMEOUT,
     START_MOTION_THRESH,
     STOP_MOTION_THRESH,
     _create_landmarker,
-    _evaluate_segment,
     _frame_motion,
     _landmarks_to_array,
 )
 from sentence_builder import build_sentence
+
+# Browser JPEG streaming runs around 8-12 FPS; allow slightly wider pause window
+WS_END_PAUSE_SEC = max(END_PAUSE_SEC, 0.70)
+WS_MIN_CAPTURE_FRAMES = 5
+WS_MIN_COMMIT_CONF = min(MIN_COMMIT_CONF, 0.50)
 
 app = FastAPI(title="Sanket Sign Recognition Server", version="0.1.0")
 app.add_middleware(
@@ -99,6 +108,7 @@ async def ws_sign(websocket: WebSocket) -> None:
                         capturing = False
                         prev_feat = None
                         motion_streak = 0
+                        last_commit_time = 0.0
                         await websocket.send_json({"state": "IDLE"})
                         continue
                     b64 = data.get("frame")
@@ -150,6 +160,7 @@ async def ws_sign(websocket: WebSocket) -> None:
                             await websocket.send_json({
                                 "state": "IDLE",
                                 "sentence": completed_sentence,
+                                "final": True,
                             })
                             continue
 
@@ -160,31 +171,46 @@ async def ws_sign(websocket: WebSocket) -> None:
                         if motion >= STOP_MOTION_THRESH:
                             last_active_time = now
 
-                    paused_done = (now - last_active_time) >= END_PAUSE_SEC
+                    paused_done = (now - last_active_time) >= WS_END_PAUSE_SEC
                     too_long = len(capture_frames) >= MAX_CAPTURE_FRAMES
                     if paused_done or too_long:
                         capturing = False
-                        if len(capture_frames) >= MIN_CAPTURE_FRAMES:
+                        if len(capture_frames) >= WS_MIN_CAPTURE_FRAMES:
                             await websocket.send_json({"state": "PROCESSING"})
-                            preds, live_sentence, new_flash = _evaluate_segment(
-                                rec, capture_frames, words, now
-                            )
+                            seq_arr = np.stack(capture_frames, axis=0)
+                            preds = rec.predict(seq_arr, top_k=3)
                             capture_frames.clear()
-                            if new_flash and preds:
-                                last_commit_time = now
+                            if preds:
+                                top_str = ", ".join(
+                                    f"{p.word}({p.confidence * 100:.0f}%)" for p in preds
+                                )
+                                print(f"[WS SEGMENT frames={len(seq_arr)}] {top_str}", flush=True)
                                 top = preds[0]
-                                payload: dict[str, object] = {
-                                    "state": "IDLE",
-                                    "word": top.word,
-                                    "confidence": round(float(top.confidence), 4),
-                                }
-                                if live_sentence:
-                                    payload["sentence"] = live_sentence
-                                await websocket.send_json(payload)
-                                continue
-                            if preds and preds[0].word != "_idle_" and preds[0].confidence < MIN_COMMIT_CONF:
-                                await websocket.send_json({"state": "IDLE"})
-                                continue
+                                if top.word != "_idle_" and top.confidence >= WS_MIN_COMMIT_CONF:
+                                    words.append(top.word)
+                                    last_commit_time = now
+                                    live_sentence = build_sentence(words)
+                                    payload: dict[str, object] = {
+                                        "state": "IDLE",
+                                        "word": top.word,
+                                        "confidence": round(float(top.confidence), 4),
+                                    }
+                                    if live_sentence:
+                                        payload["sentence"] = live_sentence
+                                    await websocket.send_json(payload)
+                                    continue
+                                if top.word != "_idle_" and top.confidence >= 0.30:
+                                    await websocket.send_json({
+                                        "state": "IDLE",
+                                        "word": f"Unclear ({top.word} {top.confidence * 100:.0f}%) - sign slower",
+                                        "confidence": 0,
+                                    })
+                                    continue
+                        else:
+                            print(
+                                f"[WS SKIPPED frames={len(capture_frames)} < {WS_MIN_CAPTURE_FRAMES}]",
+                                flush=True,
+                            )
                         capture_frames.clear()
                         await websocket.send_json({"state": "IDLE"})
                     else:

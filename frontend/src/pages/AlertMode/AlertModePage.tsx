@@ -10,9 +10,14 @@ import {
   SOUND_CATEGORIES,
 } from '../../data/soundCategories';
 import { subscribeOtherSound } from '../../engine/ml/otherSoundBus';
+import { initSoundClassifierIfAvailable } from '../../engine/register';
 import { useApp } from '../../hooks/useApp';
 import { useWakeLock } from '../../hooks/useWakeLock';
-import { triggerVibration } from '../../services/notifications/alertFeedbackService';
+import {
+  requestAlertNotificationPermission,
+  sendBrowserAlertNotification,
+  triggerVibration,
+} from '../../services/notifications/alertFeedbackService';
 import { queryMediaPermission } from '../../services/permissions/permissionsService';
 import {
   isMicrophoneSupported,
@@ -34,12 +39,17 @@ function getSoundIcon(id: SoundCategoryId): IconName {
 }
 
 export function AlertModePage() {
-  const { navigate, settings, toggleSoundCategory, triggerAlert } = useApp();
+  const { navigate, settings, updateSettings, toggleSoundCategory, triggerAlert } =
+    useApp();
   const [permission, setPermission] = useState<PermissionStateValue>('unknown');
   const [monitoring, setMonitoring] = useState(false);
+  const [modelConnected, setModelConnected] = useState(() =>
+    isSoundModelConnected(),
+  );
   const [audioLevel, setAudioLevel] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [otherNotice, setOtherNotice] = useState<string | null>(null);
+  const autoStartAttemptedRef = useRef(false);
   const monitoringRef = useRef(false);
   const vibrationEnabledRef = useRef(settings.vibrationAlerts);
   const noticeTimerRef = useRef<number | null>(null);
@@ -48,8 +58,15 @@ export function AlertModePage() {
     vibrationEnabledRef.current = settings.vibrationAlerts;
   }, [settings.vibrationAlerts]);
 
+  useEffect(() => {
+    monitoringRef.current = monitoring;
+    if (!monitoring && noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+  }, [monitoring]);
+
   const micSupported = isMicrophoneSupported();
-  const modelConnected = isSoundModelConnected();
   const { supported: wakeLockSupported, isLocked: wakeLockActive } =
     useWakeLock(monitoring);
 
@@ -67,6 +84,11 @@ export function AlertModePage() {
       setMonitoring(false);
       setOtherNotice(null);
       const category = getSoundCategoryConfig(event.soundId);
+      void sendBrowserAlertNotification(
+        category.alertTitle,
+        category.guidance,
+        `sanket-alert-${category.id}`,
+      );
       triggerAlert({
         soundId: category.id,
         label: category.label,
@@ -82,14 +104,11 @@ export function AlertModePage() {
   );
 
   useEffect(() => {
-    monitoringRef.current = monitoring;
-    if (!monitoring && noticeTimerRef.current !== null) {
-      window.clearTimeout(noticeTimerRef.current);
-      noticeTimerRef.current = null;
-    }
-  }, [monitoring]);
-
-  useEffect(() => {
+    void initSoundClassifierIfAvailable().then((ready) => {
+      if (ready || isSoundModelConnected()) {
+        setModelConnected(true);
+      }
+    });
     void queryMediaPermission('microphone').then(setPermission);
     const unsubscribeLevel = subscribeAudioLevel(setAudioLevel);
     const unsubscribeOther = subscribeOtherSound((notice) => {
@@ -124,10 +143,54 @@ export function AlertModePage() {
     };
   }, []);
 
+  useEffect(() => {
+    const tryAutoResume = async () => {
+      if (
+        monitoringRef.current ||
+        !settings.autoMonitorAlerts ||
+        !micSupported ||
+        selectedSounds.length === 0
+      ) {
+        return;
+      }
+      const micState = await queryMediaPermission('microphone');
+      setPermission(micState);
+      if (micState !== 'granted') return;
+      try {
+        await startListening(selectedSounds, handleDetection);
+        setMonitoring(true);
+        setErrorMsg(null);
+      } catch {
+        // User gesture may be required if browser suspended background audio
+      }
+    };
+
+    if (!autoStartAttemptedRef.current) {
+      autoStartAttemptedRef.current = true;
+      void tryAutoResume();
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && settings.autoMonitorAlerts) {
+        void tryAutoResume();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [
+    handleDetection,
+    micSupported,
+    selectedSounds,
+    settings.autoMonitorAlerts,
+  ]);
+
   const handleToggleMonitoring = async () => {
     setErrorMsg(null);
 
     if (monitoring) {
+      updateSettings({ autoMonitorAlerts: false });
       stopListening();
       setMonitoring(false);
       setOtherNotice(null);
@@ -141,6 +204,8 @@ export function AlertModePage() {
 
     try {
       await startListening(selectedSounds, handleDetection);
+      updateSettings({ autoMonitorAlerts: true });
+      void requestAlertNotificationPermission();
       setMonitoring(true);
       setPermission('granted');
     } catch (err) {
@@ -293,9 +358,11 @@ export function AlertModePage() {
       </section>
 
       <div className="feedback-note feedback-note--info" role="note">
-        <strong>Keep Sanket open while monitoring.</strong> Web browsers pause
-        microphone capture if the app is closed or backgrounded. Audio never
-        leaves your device.
+        <strong>Keep Sanket open while monitoring.</strong> Your mic permission
+        and listening preference are remembered and auto-resume when you reopen
+        this screen (with Wake Lock keeping the screen awake). Note that
+        browsers pause mic capture if the phone screen turns off or you switch
+        to another app.
       </div>
 
       <section
