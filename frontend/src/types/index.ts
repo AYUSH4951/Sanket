@@ -11,6 +11,8 @@ export type ScreenId =
 
 export type LanguageCode = 'en-IN' | 'hi-IN' | 'en-US';
 
+export type SignLanguage = 'ISL' | 'ASL';
+
 export type SoundCategoryId =
   | 'doorbell'
   | 'baby-cry'
@@ -65,6 +67,7 @@ export type PermissionStateValue =
 
 export interface AppSettings {
   language: LanguageCode;
+  signLanguage: SignLanguage;
   voiceOutput: boolean;
   vibrationAlerts: boolean;
   flashAlerts: boolean;

@@ -19,7 +19,11 @@ import {
   isSoundModelConnected,
   requestMicrophonePermission,
 } from '../../services/sound/soundAlertService';
-import type { LanguageCode, PermissionStateValue } from '../../types';
+import type {
+  LanguageCode,
+  PermissionStateValue,
+  SignLanguage,
+} from '../../types';
 
 export function SettingsPage() {
   const {
@@ -201,6 +205,46 @@ export function SettingsPage() {
         </div>
       </section>
 
+      <section className="settings-group" aria-label="Sign recognition">
+        <h2 className="settings-group__heading">Sign Recognition</h2>
+        <div
+          className="surface-card"
+          style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+        >
+          <div className="setting-row">
+            <div className="setting-row__text">
+              <label
+                htmlFor="sign-language-select"
+                className="setting-row__title"
+              >
+                Sign Language
+              </label>
+              <span className="setting-row__desc">
+                Preferred sign language for Sign to Speech
+              </span>
+            </div>
+            <select
+              id="sign-language-select"
+              className="select-input"
+              value={settings.signLanguage}
+              onChange={(e) =>
+                updateSettings({
+                  signLanguage: e.target.value as SignLanguage,
+                })
+              }
+            >
+              <option value="ISL">ISL — Indian Sign Language</option>
+              <option value="ASL">ASL — American Sign Language</option>
+            </select>
+          </div>
+          <p style={{ fontSize: '0.84375rem', color: 'var(--color-text-muted)' }}>
+            ISL uses <code>models/isl_model.pt</code> (default). ASL requires
+            <code> models/isl_model_asl.pt</code>; server-side ASL switching is
+            pending.
+          </p>
+        </div>
+      </section>
+
       <section className="settings-group" aria-label="Device permissions">
         <h2 className="settings-group__heading">Permissions</h2>
         <div
@@ -297,7 +341,7 @@ export function SettingsPage() {
             users.
           </p>
           <p style={{ fontSize: '0.84375rem', color: 'var(--color-text-muted)' }}>
-            ISL Sign Model:{' '}
+            {settings.signLanguage} Sign Model:{' '}
             {isSignModelConnected() ? 'Connected' : 'Demo Mode ready'} • Sound
             Alert Model:{' '}
             {isSoundModelConnected() ? 'Connected' : 'Demo Mode ready'}

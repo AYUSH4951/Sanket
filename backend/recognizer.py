@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import pathlib
 import time
 from dataclasses import dataclass
@@ -53,15 +54,41 @@ class ISLNet(nn.Module):
         return self.head(pooled)
 
 
-class SignRecognizer:
-    """Real-time inference wrapper around trained ISLNet checkpoint (isl_model.pt)."""
+def _load_labels(labels_path: pathlib.Path) -> list[str]:
+    """Read a labels JSON file and return its ordered ``classes`` list."""
+    data = json.loads(labels_path.read_text(encoding="utf-8"))
+    classes = data.get("classes")
+    if not isinstance(classes, list) or not classes:
+        raise ValueError(f"Labels file has no non-empty 'classes' list: {labels_path}")
+    return [str(name) for name in classes]
 
-    def __init__(self, model_path: pathlib.Path = DEFAULT_MODEL_PATH) -> None:
+
+class SignRecognizer:
+    """Real-time inference wrapper around a trained ISLNet checkpoint."""
+
+    def __init__(
+        self,
+        model_path: pathlib.Path = DEFAULT_MODEL_PATH,
+        labels_path: pathlib.Path | None = None,
+    ) -> None:
         if not model_path.exists():
             raise FileNotFoundError(f"Trained model not found: {model_path}")
 
         ckpt = torch.load(model_path, map_location="cpu", weights_only=False)
-        self.classes: list[str] = list(ckpt["classes"])
+        checkpoint_classes = list(ckpt["classes"])
+        if labels_path is not None:
+            if not labels_path.exists():
+                raise FileNotFoundError(f"Labels file not found: {labels_path}")
+            self.classes = _load_labels(labels_path)
+            expected = int(ckpt.get("num_classes", len(checkpoint_classes)))
+            if len(self.classes) != expected:
+                raise ValueError(
+                    f"Labels file has {len(self.classes)} classes but checkpoint expects {expected}: "
+                    f"{labels_path}"
+                )
+        else:
+            self.classes = checkpoint_classes
+
         self.seq_len: int = int(ckpt.get("sequence_len", SEQUENCE_LEN))
         self.safe_idx = np.array(ckpt["safe_indices"], dtype=np.int64)
         self.in_dim: int = int(ckpt["in_dim"])
@@ -101,15 +128,28 @@ class SignRecognizer:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Inspect trained ISLNet model.")
+    parser.add_argument(
+        "--model",
+        type=pathlib.Path,
+        default=DEFAULT_MODEL_PATH,
+        help="Path to trained ISLNet checkpoint (default: models/isl_model.pt)",
+    )
+    parser.add_argument(
+        "--labels",
+        type=pathlib.Path,
+        default=None,
+        help="Optional labels JSON with a 'classes' list (default: classes stored in checkpoint)",
+    )
     parser.add_argument("--info", action="store_true", help="Print loaded model classes and latency")
     args = parser.parse_args()
 
-    rec = SignRecognizer()
+    rec = SignRecognizer(model_path=args.model, labels_path=args.labels)
     words = [c for c in rec.classes if c != "_idle_"]
+    idle_note = " (+_idle_)" if "_idle_" in rec.classes else ""
     t0 = time.perf_counter()
     preds = rec.predict(np.zeros((rec.seq_len, 173), dtype=np.float32), top_k=3)
     ms = (time.perf_counter() - t0) * 1000.0
-    print(f"Loaded {DEFAULT_MODEL_PATH.name} | words={len(words)} (+_idle_) | val_acc={100*rec.val_acc:.1f}% | latency={ms:.2f}ms")
+    print(f"Loaded {args.model.name} | words={len(words)}{idle_note} | val_acc={100*rec.val_acc:.1f}% | latency={ms:.2f}ms")
     print(f"Blank sanity check: {preds[0].word} ({preds[0].confidence*100:.1f}%)")
     if args.info:
         print("Words:", ", ".join(words))

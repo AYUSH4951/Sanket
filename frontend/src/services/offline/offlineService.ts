@@ -4,6 +4,7 @@ const SETTINGS_STORAGE_KEY = 'sanket.settings.v1';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   language: 'en-IN',
+  signLanguage: 'ISL',
   voiceOutput: true,
   vibrationAlerts: true,
   flashAlerts: true,
@@ -28,6 +29,10 @@ export function loadSettings(): AppSettings {
         parsed.language === 'en-IN'
           ? parsed.language
           : DEFAULT_SETTINGS.language,
+      signLanguage:
+        parsed.signLanguage === 'ASL' || parsed.signLanguage === 'ISL'
+          ? parsed.signLanguage
+          : DEFAULT_SETTINGS.signLanguage,
       voiceOutput:
         typeof parsed.voiceOutput === 'boolean'
           ? parsed.voiceOutput

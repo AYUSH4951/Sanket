@@ -18,7 +18,7 @@ from mediapipe.tasks.python.vision import (
 )
 
 from landmarks import POSE_INDICES, normalize_frame, trim_active_frames
-from recognizer import Prediction, SignRecognizer
+from recognizer import DEFAULT_MODEL_PATH, Prediction, SignRecognizer
 from sentence_builder import build_sentence
 
 MODEL_PATH = pathlib.Path(__file__).resolve().parent / "models" / "holistic_landmarker.task"
@@ -215,9 +215,12 @@ def _create_landmarker(running_mode: RunningMode) -> HolisticLandmarker:
     return HolisticLandmarker.create_from_options(options)
 
 
-def run_self_check() -> int:
+def run_self_check(
+    model_path: pathlib.Path = DEFAULT_MODEL_PATH,
+    labels_path: pathlib.Path | None = None,
+) -> int:
     """Verify HolisticLandmarker, SignRecognizer, motion helper, and sentence_builder."""
-    rec = SignRecognizer()
+    rec = SignRecognizer(model_path=model_path, labels_path=labels_path)
     with _create_landmarker(RunningMode.IMAGE) as landmarker:
         dummy_rgb = np.zeros((240, 320, 3), dtype=np.uint8)
         mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=dummy_rgb)
@@ -260,8 +263,12 @@ def _evaluate_segment(
     return preds, build_sentence(words), ""
 
 
-def run_camera(camera_index: int = 0) -> int:
-    rec = SignRecognizer()
+def run_camera(
+    camera_index: int = 0,
+    model_path: pathlib.Path = DEFAULT_MODEL_PATH,
+    labels_path: pathlib.Path | None = None,
+) -> int:
+    rec = SignRecognizer(model_path=model_path, labels_path=labels_path)
     cap = cv2.VideoCapture(camera_index)
     if not cap.isOpened():
         print(f"ERROR: Could not open webcam (index {camera_index}).", file=sys.stderr)
@@ -286,7 +293,8 @@ def run_camera(camera_index: int = 0) -> int:
     flash_text = ""
     flash_until = 0.0
 
-    print(f"Loaded ISLNet ({len(rec.classes) - 1} words, val_acc={100*rec.val_acc:.1f}%). Hands-free AUTO mode active.")
+    word_count = sum(1 for c in rec.classes if c != "_idle_")
+    print(f"Loaded ISLNet ({word_count} words, val_acc={100*rec.val_acc:.1f}%). Hands-free AUTO mode active.")
     with _create_landmarker(RunningMode.VIDEO) as landmarker:
         t0 = time.perf_counter()
         while True:
@@ -421,12 +429,24 @@ def run_camera(camera_index: int = 0) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Live ISL camera sign-to-sentence converter.")
     parser.add_argument("--camera", type=int, default=0, help="Webcam device index (default: 0)")
+    parser.add_argument(
+        "--model",
+        type=pathlib.Path,
+        default=DEFAULT_MODEL_PATH,
+        help="Path to trained ISLNet checkpoint (default: models/isl_model.pt)",
+    )
+    parser.add_argument(
+        "--labels",
+        type=pathlib.Path,
+        default=None,
+        help="Optional labels JSON with a 'classes' list (default: classes stored in checkpoint)",
+    )
     parser.add_argument("--check", action="store_true", help="Run headless initialization check and exit")
     args = parser.parse_args()
 
     if args.check:
-        return run_self_check()
-    return run_camera(args.camera)
+        return run_self_check(args.model, args.labels)
+    return run_camera(args.camera, args.model, args.labels)
 
 
 if __name__ == "__main__":

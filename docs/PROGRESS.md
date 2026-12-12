@@ -21,6 +21,8 @@ action, commit. If credits/tokens may run out, commit a working stub first.
 | R3c | Adapter (gesture-level to `predictSign`) | done | `engine/ml/signPredictor.ts` + registered in `engine/register.ts` (3 tests passing) |
 | S1 | Continuous STT with auto-restart | done | `services/speech/speechRecognitionService.ts`: auto-restart, error handling, mic cleanup |
 | A1 | Unknown & off-category sound notices + vibration | done | `engine/ml/otherSoundMonitor.ts`, `otherSoundBus.ts`, `soundClassifier.js`, `AlertModePage.tsx` (6 tests passing) |
+| ASL1 | ASL training notebook (`asl-signs`) | done | `backend/training_asl/train_asl_kaggle.ipynb`; full-dataset training/accuracy TBD |
+| ASL2 | ASL `--model`/`--labels` flags + model note + ISL/ASL setting | done | `run_camera.py`/`recognizer.py` flags (defaults unchanged), `backend/models/README.md`, Settings "Sign Language" (ASL server switching pending) |
 | R4a | Precache models/WASM | todo | Include offline model/WASM assets in `public/sw.js` / precache manifest |
 | R4b | STT online-only label | todo | Surface online-only constraint for browser `SpeechRecognition` |
 | R4c | Airplane-mode test notes | todo | Verify offline PWA behavior and document results |
@@ -33,7 +35,7 @@ action, commit. If credits/tokens may run out, commit a working stub first.
 
 ## Open questions / blocked
 - Sound model choice (blocks R2c): `@tensorflow/tfjs` and self-hosted YAMNet files (`frontend/public/models/yamnet/model.json`) are not bundled yet; `yamnetModel.js` uses a safe mock behind the same interface until weights are added.
-- Sign inference location: server vs ONNX (blocks R3a/R3b)
+- ASL server switching: the Settings "Sign Language" preference is stored, but `backend/server.py` still loads the default ISL checkpoint; add model selection to the WebSocket server next.
 - STT engine: Web Speech (online) vs Vosk (offline)
 
 ## Known issues
