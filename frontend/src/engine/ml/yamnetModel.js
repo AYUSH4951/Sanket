@@ -7,6 +7,7 @@
 
 export const DEFAULT_MODEL_URL = '/models/yamnet/model.json';
 export const MIN_CHUNK_RMS = 0.008;
+const DEBUG = false;
 
 export const SPEECH_INDEX = 0;
 export const MUSIC_INDEX = 132;
@@ -48,6 +49,37 @@ function computeRms(samples) {
     sum += s * s;
   }
   return Math.sqrt(sum / samples.length);
+}
+
+export function normalizePeak(samples) {
+  if (!samples || samples.length === 0) return new Float32Array(0);
+  let maxAbs = 0;
+  for (let i = 0; i < samples.length; i += 1) {
+    const abs = Math.abs(samples[i]);
+    if (abs > maxAbs) maxAbs = abs;
+  }
+  if (maxAbs <= 1e-6) return new Float32Array(samples);
+  const scale = 0.95 / maxAbs;
+  const out = new Float32Array(samples.length);
+  for (let i = 0; i < samples.length; i += 1) {
+    out[i] = samples[i] * scale;
+  }
+  return out;
+}
+
+function getTopKClasses(scores, k = 3) {
+  const best = [];
+  const limit = Math.min(scores?.length ?? 0, NUM_YAMNET_CLASSES);
+  for (let i = 0; i < limit; i += 1) {
+    const score = scores[i];
+    if (typeof score !== 'number' || !Number.isFinite(score)) continue;
+    if (best.length < k || score > best[best.length - 1].score) {
+      best.push({ index: i, score });
+      best.sort((a, b) => b.score - a.score);
+      if (best.length > k) best.length = k;
+    }
+  }
+  return best;
 }
 
 /**
@@ -151,7 +183,33 @@ export function createYamnetClassifier({ modelUrl = DEFAULT_MODEL_URL, tf } = {}
         return;
       }
       try {
+        if (typeof tfLib.setBackend === 'function') {
+          for (const backend of ['webgl', 'wasm']) {
+            try {
+              const ok = await tfLib.setBackend(backend);
+              if (ok) break;
+            } catch {
+              // Try next backend
+            }
+          }
+        }
+        if (typeof tfLib.ready === 'function') {
+          await tfLib.ready();
+        }
         model = await tfLib.loadGraphModel(modelUrl);
+        if (typeof tfLib.zeros === 'function' && typeof model.predict === 'function') {
+          const warmupInput = tfLib.zeros([15600]);
+          try {
+            const warmupOut = model.predict(warmupInput);
+            if (Array.isArray(warmupOut)) {
+              for (const t of warmupOut) t?.dispose?.();
+            } else {
+              warmupOut?.dispose?.();
+            }
+          } finally {
+            warmupInput?.dispose?.();
+          }
+        }
         isMock = false;
       } catch {
         model = null;
@@ -175,7 +233,9 @@ export function createYamnetClassifier({ modelUrl = DEFAULT_MODEL_URL, tf } = {}
       return null;
     }
 
-    const input = tfLib.tensor1d(chunk);
+    const normalized = normalizePeak(chunk);
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const input = tfLib.tensor1d(normalized);
     try {
       const output = model.predict(input);
       const tensor = Array.isArray(output) ? output[0] : output;
@@ -185,7 +245,12 @@ export function createYamnetClassifier({ modelUrl = DEFAULT_MODEL_URL, tf } = {}
       } else {
         tensor?.dispose?.();
       }
-      return mapYamnetScores(scores);
+      const mapped = mapYamnetScores(scores);
+      if (DEBUG) {
+        const ms = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+        console.debug('[YAMNet]', { ms: Math.round(ms * 10) / 10, top3: getTopKClasses(scores, 3), mapped });
+      }
+      return mapped;
     } finally {
       input?.dispose?.();
     }

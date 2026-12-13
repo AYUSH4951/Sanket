@@ -7,6 +7,7 @@ import {
   YAMNET_CLASS_MAP,
   createYamnetClassifier,
   mapYamnetScores,
+  normalizePeak,
 } from '../ml/yamnetModel.js';
 
 describe('ml/yamnetModel', () => {
@@ -48,6 +49,16 @@ describe('ml/yamnetModel', () => {
     musical[MUSIC_INDEX] = 0.85;
     musical[349] = 0.5;
     expect(mapYamnetScores(musical)).toBeNull();
+  });
+
+  it('normalizes waveform peak without amplifying near-silence', () => {
+    const quiet = new Float32Array([0.1, -0.2, 0.05]);
+    const norm = normalizePeak(quiet);
+    expect(norm[1]).toBeCloseTo(-0.95, 5);
+    expect(norm[0]).toBeCloseTo(0.475, 5);
+
+    const silence = new Float32Array([0, 0, 0]);
+    expect(Array.from(normalizePeak(silence))).toEqual([0, 0, 0]);
   });
 
   it('returns null for empty or zeroed score vectors', () => {

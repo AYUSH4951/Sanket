@@ -35,7 +35,7 @@ describe('ml/otherSoundMonitor', () => {
     });
 
     expect(tracker.pushSample({ rms: 0.2, centroidHz: 2500 })).toBeNull();
-    t = 1200; // 200ms < 300ms
+    t = 1100; // 100ms < 200ms
     expect(tracker.pushSample({ rms: 0.2, centroidHz: 2500 })).toBeNull();
 
     // Drops below threshold -> resets timer

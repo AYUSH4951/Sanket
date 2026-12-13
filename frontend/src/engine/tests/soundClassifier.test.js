@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { createSoundClassifier } from '../ml/soundClassifier.js';
 
 describe('ml/soundClassifier', () => {
-  it('calls onDetect only for selectedSounds after 3 consecutive stabilized windows', async () => {
+  it('calls onDetect only for selectedSounds after 2 consecutive stabilized windows', async () => {
     let capturedOnChunk = null;
     let capturedHopSize = null;
     const disconnect = vi.fn();
@@ -11,8 +11,7 @@ describe('ml/soundClassifier', () => {
     const predictions = [
       { soundId: 'doorbell', confidence: 0.9 }, // ignored: not in selectedSounds
       { soundId: 'fire-alarm', confidence: 0.8 }, // window 1
-      { soundId: 'fire-alarm', confidence: 0.85 }, // window 2
-      { soundId: 'fire-alarm', confidence: 0.88 }, // window 3 -> accepted!
+      { soundId: 'fire-alarm', confidence: 0.85 }, // window 2 -> accepted!
     ];
 
     const hook = createSoundClassifier({
@@ -34,14 +33,13 @@ describe('ml/soundClassifier', () => {
 
     await capturedOnChunk(new Float32Array(15600));
     await capturedOnChunk(new Float32Array(15600));
-    await capturedOnChunk(new Float32Array(15600));
     expect(onDetect).not.toHaveBeenCalled();
 
     await capturedOnChunk(new Float32Array(15600));
     expect(onDetect).toHaveBeenCalledTimes(1);
     expect(onDetect.mock.calls[0][0]).toMatchObject({
       soundId: 'fire-alarm',
-      confidence: 0.88,
+      confidence: 0.85,
       source: 'model',
     });
 

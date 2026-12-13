@@ -95,7 +95,7 @@ export async function startListening(
       audio: {
         echoCancellation: false,
         noiseSuppression: false,
-        autoGainControl: true,
+        autoGainControl: false,
       },
       video: false,
     });

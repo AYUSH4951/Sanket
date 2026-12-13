@@ -26,6 +26,7 @@ action, commit. If credits/tokens may run out, commit a working stub first.
 | R4c | Airplane-mode test notes | done | Documented offline PWA verification steps and capabilities in root `README.md` |
 | R5 | README + demo script | done | Updated root `README.md` with backend/frontend setup, demo flow, and offline notes |
 | R6 | Custom Quick Phrases + Type & Reply | done | `customPhrasesService.ts`, upgraded `QuickPhrasesPage.tsx` (create/pin/delete), and `TypeToTalkPage.tsx` (Type to Speak + Listener Reply) + 3 unit tests |
+| SND-FIX | Smoother meter & better sound detection | done | `meterSmoother.ts`, `autoGainControl: false`, `normalizePeak`, TF backend/warmup, `MIN_CONFIDENCE=0.30`, `CONSECUTIVE_WINDOWS=2`, `DEBUG` flag (54 tests passing) |
 
 ## Decisions log
 - `frontend/` (Payal, TypeScript, `services/*`) is the product; `engine/` (`frontend/src/engine/`) provides parts only.

@@ -9,6 +9,7 @@ import {
   getSoundCategoryConfig,
   SOUND_CATEGORIES,
 } from '../../data/soundCategories';
+import { createMeterSmoother } from '../../engine/ml/meterSmoother';
 import { subscribeOtherSound } from '../../engine/ml/otherSoundBus';
 import { initSoundClassifierIfAvailable } from '../../engine/register';
 import { useApp } from '../../hooks/useApp';
@@ -53,6 +54,7 @@ export function AlertModePage() {
   const monitoringRef = useRef(false);
   const vibrationEnabledRef = useRef(settings.vibrationAlerts);
   const noticeTimerRef = useRef<number | null>(null);
+  const meterSmootherRef = useRef(createMeterSmoother());
 
   useEffect(() => {
     vibrationEnabledRef.current = settings.vibrationAlerts;
@@ -110,7 +112,13 @@ export function AlertModePage() {
       }
     });
     void queryMediaPermission('microphone').then(setPermission);
-    const unsubscribeLevel = subscribeAudioLevel(setAudioLevel);
+    const smoother = meterSmootherRef.current;
+    const unsubscribeLevel = subscribeAudioLevel((raw) => {
+      const next = smoother.push(raw);
+      if (next !== null) {
+        setAudioLevel(next);
+      }
+    });
     const unsubscribeOther = subscribeOtherSound((notice) => {
       if (!monitoringRef.current) return;
       const text =
