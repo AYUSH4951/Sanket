@@ -43,5 +43,5 @@ For each task:
 
 - `backend/` runs the offline FastAPI WebSocket sign-to-sentence server (MediaPipe Holistic Tasks, `asl-signs.onnx` via ONNX Runtime, OpenCV, rule-based `sentence_builder.py`).
 - `frontend/` is the React + TypeScript PWA product (`pages/`, `components/`, `context/`, `hooks/`, `services/`, `styles/`, `public/sw.js`).
-- `frontend/src/engine/` contains framework-free ES-module parts (`core/*`, `ml/*`, `tests/*`) that plug into `frontend/src/services/` via `registerSoundClassifier` and `registerSignModelPredictor`.
+- `app/` is the approved standalone offline Capacitor Android copy of the UI bundling `asl-signs.onnx`, MediaPipe `.task`/WASM models, YAMNet TF.js, native TTS, and `android/` Gradle setup (`.github/workflows/build-apk.yml`).
 - `docs/` contains `PROGRESS.md`, `INTERFACES.md`, `DECISIONS.md`, `DEVELOPMENT_ROADMAP.md`, and `FRONTEND_HANDOFF.md`.

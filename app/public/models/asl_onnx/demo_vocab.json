@@ -1,0 +1,19 @@
+{
+  "note": "Focused 12-word ASL demo vocabulary. Only these 12 words are recognized and shown.",
+  "active": [
+    "hello",
+    "thankyou",
+    "please",
+    "water",
+    "sick",
+    "mom",
+    "callonphone",
+    "go",
+    "home",
+    "where",
+    "finish",
+    "book"
+  ],
+  "backup": [],
+  "enable_backup": false
+}

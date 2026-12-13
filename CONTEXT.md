@@ -6,6 +6,7 @@
 ## Approved Repository Structure
 - `backend/` — Real-time FastAPI WebSocket ASL-to-sentence server (`server.py`, `asl_onnx_recognizer.py`, `landmarks.py`, `sentence_builder.py`, `sign_config.py`, `models/asl_onnx/`, `models/holistic_landmarker.task`).
 - `frontend/` — React 19 + TypeScript + Vite 8 PWA (`src/pages/`, `components/`, `context/`, `hooks/`, `services/`, `styles/`, `data/`, `types/`, `public/sw.js`).
+- `app/` — Standalone offline Capacitor Android app (`src/engine/ml/localOnnxSignPredictor.ts`, `aslSentenceBuilder.ts`, bundled ONNX/MediaPipe/YAMNet assets in `public/`, `android/` project, built via `.github/workflows/build-apk.yml`).
 - `frontend/src/engine/` — Framework-free core & ML adapters (`core/`, `ml/`, `tests/`), plugged into `frontend/src/services/*` via `registerSoundClassifier` and `registerSignModelPredictor`.
 - `docs/` — `PROGRESS.md`, `INTERFACES.md`, `DECISIONS.md`, `DEVELOPMENT_ROADMAP.md`, and `FRONTEND_HANDOFF.md`.
 
