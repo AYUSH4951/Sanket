@@ -1,4 +1,19 @@
 # PROGRESS (single handoff & source of truth)
+## HANDOFF (i18n / Hindi)
+Branch: ISL-app (work in progress, do NOT merge to main yet)
+Progress: about 2 of 5 parts of the multilingual task are done. The exact status is unverified,
+so the audit step in the prompt decides it.
+Plan, in order: (1) i18n setup + shared components, (2) Splash, Home, TalkMode, Settings,
+(3) SignToSpeech, SpeechToText, QuickPhrases, (4) AlertMode, AlertDetected + data files
+(soundCategories, phrases) + service error messages, (5) sign-word Hindi mapping, TTS fallback
+notice, long-text layout check, Hindi review file.
+Done so far: <write the 2 parts you finished, e.g. parts 1 and 2>
+Not done: <the other 3 parts>
+Build status at handoff: <pass / fail / not checked>
+Next action: run the audit step, then finish the remaining parts in order.
+Merge to main only after: build + tests pass, every screen checked in Hindi, 360 px width
+checked, airplane-mode test, and Hindi text reviewed by a native speaker.
+
 
 ## Resume protocol
 Read AGENTS.md, CONTEXT.md, docs/PROGRESS.md. Continue from Next action. One task at a time.

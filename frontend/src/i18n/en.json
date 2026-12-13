@@ -98,6 +98,24 @@
     "micVerifyError": "Unable to verify microphone access.",
     "dataCleared": "Saved preferences and offline caches have been cleared."
   },
+  "speechToText": {
+    "title": "Speech to Text",
+    "subtitle": "Captions in {{language}}",
+    "apiUnsupported": "API Unsupported",
+    "listeningLive": "Listening Live",
+    "readyToListen": "Ready to Listen",
+    "onlineOnly": "Online Only (Web Speech)",
+    "offlinePaused": "Offline (STT Paused)",
+    "unsupportedNotice": "Live speech recognition uses the Web Speech API, which is not available in this browser. Please use Google Chrome or Microsoft Edge on Android or Desktop.",
+    "offlineNotice": "You are offline. Most browsers require an internet connection for Speech-to-Text unless an on-device language pack is installed. Use Quick Phrases anytime offline.",
+    "captionsAria": "Live captions",
+    "emptyHint": "Tap “Start Listening” below and hold your phone near the speaker. Spoken words will appear here in large text.",
+    "startListening": "Start Listening",
+    "stopListening": "Stop Listening",
+    "clearCaptions": "Clear Captions",
+    "micPermissionError": "Microphone permission error.",
+    "startFailed": "Unable to start speech recognition."
+  },
   "signToSpeech": {
     "title": "Sign to Speech",
     "subtitleAsl": "American Sign Language translator",
