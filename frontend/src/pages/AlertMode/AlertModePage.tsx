@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../../components/buttons/ActionButton';
 import { Icon, type IconName } from '../../components/common/Icon';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -6,13 +7,14 @@ import { ToggleSwitch } from '../../components/common/ToggleSwitch';
 import { AppShell } from '../../components/layout/AppShell';
 import { TopBar } from '../../components/navigation/TopBar';
 import {
-  getSoundCategoryConfig,
   SOUND_CATEGORIES,
+  getSoundCategoryConfig,
 } from '../../data/soundCategories';
 import { createMeterSmoother } from '../../engine/ml/meterSmoother';
 import { subscribeOtherSound } from '../../engine/ml/otherSoundBus';
 import { initSoundClassifierIfAvailable } from '../../engine/register';
 import { useApp } from '../../hooks/useApp';
+import i18n from '../../i18n';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import {
   requestAlertNotificationPermission,
@@ -42,6 +44,7 @@ function getSoundIcon(id: SoundCategoryId): IconName {
 export function AlertModePage() {
   const { navigate, settings, updateSettings, toggleSoundCategory, triggerAlert } =
     useApp();
+  const { t } = useTranslation();
   const [permission, setPermission] = useState<PermissionStateValue>('unknown');
   const [monitoring, setMonitoring] = useState(false);
   const [modelConnected, setModelConnected] = useState(() =>
@@ -88,19 +91,19 @@ export function AlertModePage() {
       setOtherNotice(null);
       const category = getSoundCategoryConfig(event.soundId);
       void sendBrowserAlertNotification(
-        category.alertTitle,
-        category.guidance,
+        i18n.t(category.alertTitleKey),
+        i18n.t(category.guidanceKey),
         `sanket-alert-${category.id}`,
       );
       triggerAlert({
         soundId: category.id,
-        label: category.label,
-        alertTitle: category.alertTitle,
+        label: i18n.t(category.labelKey),
+        alertTitle: i18n.t(category.alertTitleKey),
         severity: category.severity,
         confidence: event.confidence,
         detectedAt: event.timestamp,
         source: event.source,
-        guidance: category.guidance,
+        guidance: i18n.t(category.guidanceKey),
       });
     },
     [triggerAlert],
@@ -125,12 +128,21 @@ export function AlertModePage() {
     });
     const unsubscribeOther = subscribeOtherSound((notice) => {
       if (!monitoringRef.current) return;
-      const text =
-        notice.kind === 'category-off'
-          ? `${notice.label} heard (alert off)`
-          : notice.brightness === 'high'
-            ? 'High-pitched sound detected nearby'
-            : 'Loud sound detected nearby';
+      let text: string;
+      if (notice.kind === 'category-off') {
+        const category = SOUND_CATEGORIES.find(
+          (item) => item.id === notice.soundId,
+        );
+        text = i18n.t('alertMode.otherSoundCategoryOff', {
+          label: category ? i18n.t(category.labelKey) : notice.label,
+        });
+      } else {
+        text = i18n.t(
+          notice.brightness === 'high'
+            ? 'alertMode.otherSoundHighPitch'
+            : 'alertMode.otherSoundLoud',
+        );
+      }
 
       setOtherNotice(text);
       if (vibrationEnabledRef.current) {
@@ -210,7 +222,7 @@ export function AlertModePage() {
     }
 
     if (selectedSounds.length === 0) {
-      setErrorMsg('Select at least one sound category below before monitoring.');
+      setErrorMsg(t('alertMode.selectCategoryFirst'));
       return;
     }
 
@@ -222,7 +234,7 @@ export function AlertModePage() {
       setPermission('granted');
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Unable to start sound monitoring.';
+        err instanceof Error ? err.message : t('alertMode.startFailed');
       setErrorMsg(msg);
       const state = await queryMediaPermission('microphone');
       setPermission(state);
@@ -237,7 +249,7 @@ export function AlertModePage() {
       setPermission('granted');
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'Microphone permission error.',
+        err instanceof Error ? err.message : t('alertMode.micPermissionError'),
       );
       const state = await queryMediaPermission('microphone');
       setPermission(state);
@@ -248,16 +260,16 @@ export function AlertModePage() {
     <AppShell
       header={
         <TopBar
-          title="Alert Mode"
-          subtitle="Environmental sound monitoring"
+          title={t('alertMode.title')}
+          subtitle={t('alertMode.subtitle')}
           onBack={() => navigate('home')}
-          backLabel="Back to Home"
+          backLabel={t('common.backToHome')}
           rightSlot={
             <button
               type="button"
               className="icon-btn icon-btn--compact"
               onClick={() => navigate('settings')}
-              aria-label="Open Settings"
+              aria-label={t('common.openSettings')}
             >
               <Icon name="settings" size={20} />
             </button>
@@ -267,16 +279,20 @@ export function AlertModePage() {
     >
       <div className="row-wrap">
         <StatusBadge
-          label={monitoring ? 'Monitoring Active' : 'Monitoring Off'}
+          label={
+            monitoring ? t('alertMode.monitoringActive') : t('alertMode.monitoringOff')
+          }
           tone={monitoring ? 'success' : 'neutral'}
           live={monitoring}
         />
         <StatusBadge
-          label={modelConnected ? 'ML Model Connected' : 'Demo Mode'}
+          label={modelConnected ? t('common.modelConnected') : t('common.demoMode')}
           tone={modelConnected ? 'success' : 'coral'}
         />
         <StatusBadge
-          label={`Mic: ${permission}`}
+          label={t('common.micStatus', {
+            state: t(`permissions.${permission}`),
+          })}
           tone={
             permission === 'granted'
               ? 'success'
@@ -290,7 +306,7 @@ export function AlertModePage() {
       <section
         className="surface-card"
         style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
-        aria-label="Monitoring controls"
+        aria-label={t('alertMode.monitoringControlsAria')}
       >
         <div
           style={{
@@ -302,23 +318,23 @@ export function AlertModePage() {
           }}
         >
           <span style={{ fontWeight: 700, color: 'var(--color-deep-teal)' }}>
-            Ambient Audio Input
+            {t('alertMode.ambientAudioInput')}
           </span>
           <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
             {monitoring
               ? wakeLockActive
-                ? 'Screen kept awake'
+                ? t('alertMode.screenKeptAwake')
                 : wakeLockSupported
-                  ? 'Listening on-device'
-                  : 'Keep screen awake'
-              : 'Microphone idle'}
+                  ? t('alertMode.listeningOnDevice')
+                  : t('alertMode.keepScreenAwake')
+              : t('alertMode.micIdle')}
           </span>
         </div>
 
         <div
           className="level-meter"
           role="meter"
-          aria-label="Local microphone input level"
+          aria-label={t('alertMode.levelMeterAria')}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(audioLevel * 100)}
@@ -341,7 +357,11 @@ export function AlertModePage() {
           disabled={!micSupported}
         >
           <Icon name={monitoring ? 'mic-off' : 'alert'} size={22} />
-          <span>{monitoring ? 'Stop Monitoring' : 'Start Monitoring'}</span>
+          <span>
+            {monitoring
+              ? t('alertMode.stopMonitoring')
+              : t('alertMode.startMonitoring')}
+          </span>
         </ActionButton>
 
         {permission !== 'granted' && micSupported && (
@@ -351,7 +371,7 @@ export function AlertModePage() {
             onClick={() => void handleRequestMic()}
           >
             <Icon name="mic" size={20} />
-            <span>Grant Microphone Permission</span>
+            <span>{t('alertMode.grantMic')}</span>
           </ActionButton>
         )}
 
@@ -374,21 +394,21 @@ export function AlertModePage() {
       </section>
 
       <div className="feedback-note feedback-note--info" role="note">
-        <strong>Keep Sanket open while monitoring.</strong> Your mic permission
-        and listening preference are remembered and auto-resume when you reopen
-        this screen (with Wake Lock keeping the screen awake). Note that
-        browsers pause mic capture if the phone screen turns off or you switch
-        to another app.
+        <strong>{t('alertMode.keepOpenTitle')}</strong>{' '}
+        {t('alertMode.keepOpenBody')}
       </div>
 
       <section
         className="settings-group"
-        aria-label="Sounds to detect"
+        aria-label={t('alertMode.soundsToDetectAria')}
       >
-        <h2 className="settings-group__heading">Sounds to Monitor</h2>
+        <h2 className="settings-group__heading">
+          {t('alertMode.soundsToMonitorHeading')}
+        </h2>
         <div className="sound-toggle-list">
           {SOUND_CATEGORIES.map((category) => {
             const enabled = settings.enabledSounds[category.id];
+            const categoryLabel = t(category.labelKey);
             return (
               <div key={category.id} className="sound-toggle-item">
                 <div className="sound-toggle-item__info">
@@ -396,16 +416,18 @@ export function AlertModePage() {
                     <Icon name={getSoundIcon(category.id)} size={22} />
                   </div>
                   <div className="setting-row__text">
-                    <span className="setting-row__title">{category.label}</span>
+                    <span className="setting-row__title">{categoryLabel}</span>
                     <span className="setting-row__desc">
-                      {category.description}
+                      {t(category.descriptionKey)}
                     </span>
                   </div>
                 </div>
                 <ToggleSwitch
                   checked={enabled}
                   onToggle={() => toggleSoundCategory(category.id)}
-                  label={`Monitor ${category.label}`}
+                  label={t('alertMode.monitorCategory', {
+                    label: categoryLabel,
+                  })}
                 />
               </div>
             );
@@ -416,20 +438,19 @@ export function AlertModePage() {
       {!modelConnected && (
         <section
           className="surface-card surface-card--coral"
-          aria-label="Sound Alert Demo Mode"
+          aria-label={t('alertMode.demoAria')}
           style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Icon name="warning" size={20} />
             <h2 style={{ fontSize: '1rem', fontWeight: 800 }}>
-              Demo Mode — Sound Model Not Connected
+              {t('alertMode.demoTitle')}
             </h2>
           </div>
           <p style={{ fontSize: '0.875rem', lineHeight: 1.45 }}>
-            Your microphone level is live above, and automatic sound
-            classification activates once teammates connect the ML model to{' '}
-            <code>startListening(selectedSounds, onDetect)</code>. Preview any
-            alert screen below:
+            {t('alertMode.demoBodyPrefix')}{' '}
+            <code>startListening(selectedSounds, onDetect)</code>.{' '}
+            {t('alertMode.demoBodySuffix')}
           </p>
           <div className="row-wrap">
             {SOUND_CATEGORIES.map((cat) => (
@@ -442,7 +463,9 @@ export function AlertModePage() {
                 }
               >
                 <Icon name={getSoundIcon(cat.id)} size={16} />
-                <span>Test {cat.label}</span>
+                <span>
+                  {t('alertMode.testSound', { label: t(cat.labelKey) })}
+                </span>
               </button>
             ))}
           </div>

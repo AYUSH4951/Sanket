@@ -22,10 +22,10 @@ export type AlertSeverity = 'info' | 'warning' | 'emergency';
 
 export interface SoundCategoryConfig {
   id: SoundCategoryId;
-  label: string;
-  alertTitle: string;
-  description: string;
-  guidance: string;
+  labelKey: string;
+  alertTitleKey: string;
+  descriptionKey: string;
+  guidanceKey: string;
   severity: AlertSeverity;
   vibrationPattern: number[];
 }

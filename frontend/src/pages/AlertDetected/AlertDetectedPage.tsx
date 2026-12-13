@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FlashOverlay } from '../../components/alerts/FlashOverlay';
 import { ActionButton } from '../../components/buttons/ActionButton';
 import { Icon } from '../../components/common/Icon';
@@ -13,6 +14,7 @@ import {
 
 export function AlertDetectedPage() {
   const { activeAlert, dismissAlert, settings, navigate } = useApp();
+  const { t } = useTranslation();
 
   useEffect(() => {
     if (!activeAlert) {
@@ -36,10 +38,10 @@ export function AlertDetectedPage() {
 
   const severityLabel =
     activeAlert.severity === 'emergency'
-      ? 'EMERGENCY ALERT'
+      ? t('alertDetected.emergencyAlert')
       : activeAlert.severity === 'warning'
-        ? 'URGENT SOUND ALERT'
-        : 'SOUND ALERT';
+        ? t('alertDetected.urgentSoundAlert')
+        : t('alertDetected.soundAlert');
 
   const screenClass = [
     'alert-detected-screen',
@@ -101,7 +103,7 @@ export function AlertDetectedPage() {
           <span className="status-badge status-badge--neutral">
             {detectedTime} •{' '}
             {activeAlert.source === 'demo'
-              ? 'Demo'
+              ? t('common.demo')
               : `${Math.round(activeAlert.confidence * 100)}%`}
           </span>
         </div>
@@ -130,12 +132,12 @@ export function AlertDetectedPage() {
           <div className="row-wrap" style={{ justifyContent: 'center' }}>
             {settings.flashAlerts && (
               <span className="status-badge status-badge--neutral">
-                Visual Flash On
+                {t('alertDetected.visualFlashOn')}
               </span>
             )}
             {settings.vibrationAlerts && isVibrationSupported() && (
               <span className="status-badge status-badge--neutral">
-                Vibration Active
+                {t('alertDetected.vibrationActive')}
               </span>
             )}
           </div>
@@ -148,7 +150,7 @@ export function AlertDetectedPage() {
           onClick={handleDismiss}
         >
           <Icon name="check" size={22} />
-          <span>Dismiss Alert</span>
+          <span>{t('alertDetected.dismissAlert')}</span>
         </ActionButton>
       </section>
     </AppShell>

@@ -9,7 +9,11 @@
     "offline": "Offline",
     "connected": "Connected",
     "demoModeReady": "Demo Mode ready",
-    "check": "Check"
+    "check": "Check",
+    "modelConnected": "ML Model Connected",
+    "micStatus": "Mic: {{state}}",
+    "demoMode": "Demo Mode",
+    "demo": "Demo"
   },
   "shell": {
     "offlineBanner": "Offline mode active — Quick Phrases, camera, and local shell remain available."
@@ -91,6 +95,72 @@
     "micGranted": "Microphone permission is granted.",
     "micVerifyError": "Unable to verify microphone access.",
     "dataCleared": "Saved preferences and offline caches have been cleared."
+  },
+  "sounds": {
+    "doorbell": {
+      "label": "Doorbell",
+      "alertTitle": "DOORBELL DETECTED",
+      "description": "Home doorbell chimes and intercom rings",
+      "guidance": "Someone may be at your door."
+    },
+    "babyCry": {
+      "label": "Baby Cry",
+      "alertTitle": "BABY CRY DETECTED",
+      "description": "Infant crying or distress sounds nearby",
+      "guidance": "Check on the baby or child nearby."
+    },
+    "fireAlarm": {
+      "label": "Fire Alarm",
+      "alertTitle": "FIRE ALARM DETECTED",
+      "description": "Smoke detector or building fire siren",
+      "guidance": "Move to safety immediately and check exits."
+    },
+    "vehicleHorn": {
+      "label": "Vehicle Horn",
+      "alertTitle": "VEHICLE HORN DETECTED",
+      "description": "Car, truck, or traffic warning horn nearby",
+      "guidance": "Look around carefully for approaching traffic."
+    }
+  },
+  "alertMode": {
+    "title": "Alert Mode",
+    "subtitle": "Environmental sound monitoring",
+    "monitoringActive": "Monitoring Active",
+    "monitoringOff": "Monitoring Off",
+    "monitoringControlsAria": "Monitoring controls",
+    "ambientAudioInput": "Ambient Audio Input",
+    "screenKeptAwake": "Screen kept awake",
+    "listeningOnDevice": "Listening on-device",
+    "keepScreenAwake": "Keep screen awake",
+    "micIdle": "Microphone idle",
+    "levelMeterAria": "Local microphone input level",
+    "startMonitoring": "Start Monitoring",
+    "stopMonitoring": "Stop Monitoring",
+    "grantMic": "Grant Microphone Permission",
+    "selectCategoryFirst": "Select at least one sound category below before monitoring.",
+    "startFailed": "Unable to start sound monitoring.",
+    "micPermissionError": "Microphone permission error.",
+    "keepOpenTitle": "Keep Sanket open while monitoring.",
+    "keepOpenBody": "Your mic permission and listening preference are remembered and auto-resume when you reopen this screen (with Wake Lock keeping the screen awake). Note that browsers pause mic capture if the phone screen turns off or you switch to another app.",
+    "soundsToDetectAria": "Sounds to detect",
+    "soundsToMonitorHeading": "Sounds to Monitor",
+    "monitorCategory": "Monitor {{label}}",
+    "demoAria": "Sound Alert Demo Mode",
+    "demoTitle": "Demo Mode — Sound Model Not Connected",
+    "demoBodyPrefix": "Your microphone level is live above, and automatic sound classification activates once teammates connect the ML model to",
+    "demoBodySuffix": "Preview any alert screen below:",
+    "testSound": "Test {{label}}",
+    "otherSoundCategoryOff": "{{label}} heard (alert off)",
+    "otherSoundHighPitch": "High-pitched sound detected nearby",
+    "otherSoundLoud": "Loud sound detected nearby"
+  },
+  "alertDetected": {
+    "emergencyAlert": "EMERGENCY ALERT",
+    "urgentSoundAlert": "URGENT SOUND ALERT",
+    "soundAlert": "SOUND ALERT",
+    "visualFlashOn": "Visual Flash On",
+    "vibrationActive": "Vibration Active",
+    "dismissAlert": "Dismiss Alert"
   },
   "permissions": {
     "granted": "granted",
