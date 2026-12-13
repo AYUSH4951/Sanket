@@ -3,6 +3,7 @@ import type { QuickPhrase } from '../types';
 export const QUICK_PHRASES: QuickPhrase[] = [
   {
     id: 'help',
+    labelKey: 'phrases.help.label',
     label: 'Help',
     spokenText: {
       'en-IN': 'Please help me.',
@@ -14,6 +15,7 @@ export const QUICK_PHRASES: QuickPhrase[] = [
   },
   {
     id: 'doctor',
+    labelKey: 'phrases.doctor.label',
     label: 'Doctor',
     spokenText: {
       'en-IN': 'I need a doctor.',
@@ -25,6 +27,7 @@ export const QUICK_PHRASES: QuickPhrase[] = [
   },
   {
     id: 'pain',
+    labelKey: 'phrases.pain.label',
     label: 'Pain',
     spokenText: {
       'en-IN': 'I am in pain.',
@@ -35,6 +38,7 @@ export const QUICK_PHRASES: QuickPhrase[] = [
   },
   {
     id: 'water',
+    labelKey: 'phrases.water.label',
     label: 'Water',
     spokenText: {
       'en-IN': 'I need some water, please.',
@@ -45,6 +49,7 @@ export const QUICK_PHRASES: QuickPhrase[] = [
   },
   {
     id: 'medicine',
+    labelKey: 'phrases.medicine.label',
     label: 'Medicine',
     spokenText: {
       'en-IN': 'I need my medicine.',
@@ -55,6 +60,7 @@ export const QUICK_PHRASES: QuickPhrase[] = [
   },
   {
     id: 'thank-you',
+    labelKey: 'phrases.thankYou.label',
     label: 'Thank You',
     spokenText: {
       'en-IN': 'Thank you very much.',
@@ -65,6 +71,7 @@ export const QUICK_PHRASES: QuickPhrase[] = [
   },
   {
     id: 'yes',
+    labelKey: 'phrases.yes.label',
     label: 'Yes',
     spokenText: {
       'en-IN': 'Yes.',
@@ -75,6 +82,7 @@ export const QUICK_PHRASES: QuickPhrase[] = [
   },
   {
     id: 'no',
+    labelKey: 'phrases.no.label',
     label: 'No',
     spokenText: {
       'en-IN': 'No.',

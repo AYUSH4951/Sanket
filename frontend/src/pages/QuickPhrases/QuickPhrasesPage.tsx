@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../../components/buttons/ActionButton';
 import { Icon } from '../../components/common/Icon';
 import { AppShell } from '../../components/layout/AppShell';
@@ -21,14 +22,9 @@ import {
 } from '../../services/textToSpeech/ttsService';
 import type { QuickPhrase } from '../../types';
 
-const SUGGESTED_STARTERS = [
-  'I live at ',
-  'Please write it down.',
-  'I have an appointment.',
-];
-
 export function QuickPhrasesPage() {
   const { navigate, settings } = useApp();
+  const { t } = useTranslation();
   const [customPhrases, setCustomPhrases] = useState<QuickPhrase[]>(() =>
     loadCustomPhrases(),
   );
@@ -45,6 +41,18 @@ export function QuickPhrasesPage() {
 
   const languageOption = getLanguageOption(settings.language);
   const ttsSupported = isTtsSupported();
+
+  const suggestedStarters = useMemo(
+    () => [
+      t('quickPhrases.starterLiveAt'),
+      t('quickPhrases.starterWriteDown'),
+      t('quickPhrases.starterAppointment'),
+    ],
+    [t],
+  );
+
+  const phraseLabel = (phrase: QuickPhrase) =>
+    phrase.labelKey ? t(phrase.labelKey) : phrase.label;
 
   const allPhrases = useMemo(
     () => sortQuickPhrases(customPhrases, QUICK_PHRASES),
@@ -68,26 +76,26 @@ export function QuickPhrasesPage() {
 
     if (!settings.voiceOutput) {
       setIsSpeaking(false);
-      setStatusMessage('Displayed on screen (voice output is muted in Settings).');
+      setStatusMessage(t('quickPhrases.mutedNotice'));
       return;
     }
 
     if (!ttsSupported) {
       setIsSpeaking(false);
-      setStatusMessage('Displayed on screen (text-to-speech unavailable here).');
+      setStatusMessage(t('quickPhrases.ttsUnavailableNotice'));
       return;
     }
 
-    setStatusMessage('Speaking aloud...');
+    setStatusMessage(t('quickPhrases.speakingNow'));
     speakText(text, {
       lang: languageOption.ttsLang,
       onStart: () => {
         setIsSpeaking(true);
-        setStatusMessage('Speaking aloud...');
+        setStatusMessage(t('quickPhrases.speakingNow'));
       },
       onEnd: () => {
         setIsSpeaking(false);
-        setStatusMessage('Spoken aloud');
+        setStatusMessage(t('quickPhrases.spokenAloud'));
       },
       onError: (reason) => {
         setIsSpeaking(false);
@@ -99,7 +107,7 @@ export function QuickPhrasesPage() {
   const handleCreatePhrase = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!newText.trim()) {
-      setFormError('Enter the phrase you want saved and spoken.');
+      setFormError(t('quickPhrases.formEmpty'));
       return;
     }
 
@@ -117,7 +125,7 @@ export function QuickPhrasesPage() {
     setNewPinned(true);
     setFormError(null);
     setShowAddForm(false);
-    setStatusMessage('Custom phrase saved.');
+    setStatusMessage(t('quickPhrases.customSaved'));
   };
 
   const handleTogglePin = (id: string) => {
@@ -134,7 +142,7 @@ export function QuickPhrasesPage() {
     setCustomPhrases(updated);
     if (selectedPhrase?.id === id) {
       setSelectedPhrase(null);
-      setStatusMessage('Custom phrase removed.');
+      setStatusMessage(t('quickPhrases.customRemoved'));
     }
   };
 
@@ -147,16 +155,16 @@ export function QuickPhrasesPage() {
     <AppShell
       header={
         <TopBar
-          title="Quick Phrases"
-          subtitle="Tap a phrase to display & speak"
+          title={t('quickPhrases.title')}
+          subtitle={t('quickPhrases.subtitle')}
           onBack={() => navigate('talk-mode')}
-          backLabel="Back to Talk Mode"
+          backLabel={t('common.backToTalkMode')}
           rightSlot={
             <button
               type="button"
               className="icon-btn icon-btn--compact"
               onClick={() => navigate('settings')}
-              aria-label="Open Settings"
+              aria-label={t('common.openSettings')}
             >
               <Icon name="settings" size={20} />
             </button>
@@ -168,12 +176,12 @@ export function QuickPhrasesPage() {
         <span className="phrase-display__label">
           {selectedPhrase
             ? isSpeaking
-              ? 'Speaking Now'
-              : 'Selected Phrase'
-            : 'Ready'}
+              ? t('quickPhrases.speakingNowLabel')
+              : t('quickPhrases.selectedPhrase')
+            : t('quickPhrases.ready')}
         </span>
         <p className="phrase-display__text">
-          {activeText ?? 'Tap any phrase button below'}
+          {activeText ?? t('quickPhrases.tapAnyPhrase')}
         </p>
         {statusMessage && (
           <p style={{ fontSize: '0.875rem', opacity: 0.9 }}>{statusMessage}</p>
@@ -185,13 +193,16 @@ export function QuickPhrasesPage() {
               onClick={() => speakPhrase(selectedPhrase)}
             >
               <Icon name="volume" size={20} />
-              <span>Speak Again</span>
+              <span>{t('quickPhrases.speakAgain')}</span>
             </ActionButton>
           </div>
         )}
       </section>
 
-      <section className="row-actions" aria-label="Custom phrase tools">
+      <section
+        className="row-actions"
+        aria-label={t('quickPhrases.toolsAria')}
+      >
         <ActionButton
           variant={showAddForm ? 'outline' : 'primary'}
           onClick={() => {
@@ -200,32 +211,39 @@ export function QuickPhrasesPage() {
           }}
         >
           <Icon name="plus" size={20} />
-          <span>{showAddForm ? 'Close Form' : 'New Phrase'}</span>
+          <span>
+            {showAddForm
+              ? t('quickPhrases.closeForm')
+              : t('quickPhrases.newPhrase')}
+          </span>
         </ActionButton>
         <ActionButton
           variant="outline"
           onClick={() => navigate('type-to-talk')}
         >
           <Icon name="keyboard" size={20} />
-          <span>Type &amp; Reply</span>
+          <span>{t('quickPhrases.typeAndReply')}</span>
         </ActionButton>
       </section>
 
       {showAddForm && (
-        <section className="surface-card" aria-label="Add custom quick phrase">
+        <section
+          className="surface-card"
+          aria-label={t('quickPhrases.addFormAria')}
+        >
           <form
             onSubmit={handleCreatePhrase}
             style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
           >
             <div>
               <label htmlFor="custom-phrase-text" className="field-label">
-                Phrase to show &amp; speak
+                {t('quickPhrases.phraseFieldLabel')}
               </label>
               <textarea
                 id="custom-phrase-text"
                 className="text-area"
                 style={{ minHeight: 84 }}
-                placeholder='e.g. "I live at 24 MG Road" or "Please write it down"'
+                placeholder={t('quickPhrases.phrasePlaceholder')}
                 value={newText}
                 onChange={(event) => {
                   setNewText(event.target.value);
@@ -235,8 +253,11 @@ export function QuickPhrasesPage() {
               />
             </div>
 
-            <div className="row-wrap" aria-label="Example starter phrases">
-              {SUGGESTED_STARTERS.map((starter) => (
+            <div
+              className="row-wrap"
+              aria-label={t('quickPhrases.startersAria')}
+            >
+              {suggestedStarters.map((starter) => (
                 <button
                   key={starter}
                   type="button"
@@ -250,13 +271,13 @@ export function QuickPhrasesPage() {
 
             <div>
               <label htmlFor="custom-phrase-label" className="field-label">
-                Button title (optional)
+                {t('quickPhrases.labelFieldLabel')}
               </label>
               <input
                 id="custom-phrase-label"
                 type="text"
                 className="text-input"
-                placeholder="e.g. Home Address"
+                placeholder={t('quickPhrases.labelPlaceholder')}
                 value={newLabel}
                 onChange={(event) => setNewLabel(event.target.value)}
                 maxLength={40}
@@ -270,7 +291,7 @@ export function QuickPhrasesPage() {
                   checked={newPinned}
                   onChange={(event) => setNewPinned(event.target.checked)}
                 />
-                <span>Pin to top</span>
+                <span>{t('quickPhrases.pinToTop')}</span>
               </label>
               <label className="checkbox-row">
                 <input
@@ -278,7 +299,7 @@ export function QuickPhrasesPage() {
                   checked={newUrgent}
                   onChange={(event) => setNewUrgent(event.target.checked)}
                 />
-                <span>Mark urgent</span>
+                <span>{t('quickPhrases.markUrgent')}</span>
               </label>
             </div>
 
@@ -290,17 +311,21 @@ export function QuickPhrasesPage() {
 
             <ActionButton type="submit" variant="primary" fullWidth>
               <Icon name="check" size={20} />
-              <span>Save Quick Phrase</span>
+              <span>{t('quickPhrases.savePhrase')}</span>
             </ActionButton>
           </form>
         </section>
       )}
 
-      <section className="phrases-grid" aria-label="Quick phrase buttons">
+      <section
+        className="phrases-grid"
+        aria-label={t('quickPhrases.gridAria')}
+      >
         {allPhrases.map((phrase) => {
           const isSelected = selectedPhrase?.id === phrase.id;
           const localizedText =
             phrase.spokenText[settings.language] ?? phrase.spokenText['en-IN'];
+          const label = phraseLabel(phrase);
           const classes = [
             'phrase-btn',
             phrase.urgent ? 'phrase-btn--urgent' : '',
@@ -323,11 +348,15 @@ export function QuickPhrasesPage() {
                       className={`phrase-badge ${phrase.pinned ? 'phrase-badge--pinned' : ''}`}
                     >
                       <Icon name="pin" size={12} />
-                      <span>{phrase.pinned ? 'Pinned' : 'Custom'}</span>
+                      <span>
+                        {phrase.pinned
+                          ? t('quickPhrases.pinned')
+                          : t('quickPhrases.custom')}
+                      </span>
                     </span>
                   </div>
                 )}
-                <span className="phrase-btn__title">{phrase.label}</span>
+                <span className="phrase-btn__title">{label}</span>
                 <span className="phrase-btn__sub">{localizedText}</span>
               </button>
 
@@ -337,19 +366,28 @@ export function QuickPhrasesPage() {
                     type="button"
                     className="mini-action-btn"
                     onClick={() => handleTogglePin(phrase.id)}
-                    aria-label={`${phrase.pinned ? 'Unpin' : 'Pin'} ${phrase.label}`}
+                    aria-label={t(
+                      phrase.pinned
+                        ? 'quickPhrases.unpinAria'
+                        : 'quickPhrases.pinAria',
+                      { label },
+                    )}
                   >
                     <Icon name="pin" size={14} />
-                    <span>{phrase.pinned ? 'Unpin' : 'Pin'}</span>
+                    <span>
+                      {phrase.pinned
+                        ? t('quickPhrases.unpin')
+                        : t('quickPhrases.pin')}
+                    </span>
                   </button>
                   <button
                     type="button"
                     className="mini-action-btn mini-action-btn--danger"
                     onClick={() => handleDelete(phrase.id)}
-                    aria-label={`Delete ${phrase.label}`}
+                    aria-label={t('quickPhrases.deleteAria', { label })}
                   >
                     <Icon name="trash" size={14} />
-                    <span>Delete</span>
+                    <span>{t('quickPhrases.delete')}</span>
                   </button>
                 </div>
               )}

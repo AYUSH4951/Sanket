@@ -44,6 +44,7 @@ export interface DetectedAlert {
 export interface QuickPhrase {
   id: string;
   label: string;
+  labelKey?: string;
   spokenText: Record<LanguageCode, string>;
   category: 'emergency' | 'medical' | 'daily';
   urgent?: boolean;
