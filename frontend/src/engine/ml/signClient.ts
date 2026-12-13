@@ -1,3 +1,11 @@
+import type { SignCandidate, SignDebugInfo, SignDetectionInfo } from '../../types';
+
+export const SIGN_CLIENT_CONFIG = {
+  reconnectDelayMs: 1500,
+  maxReconnectDelayMs: 10000,
+  busyStaleMs: 600,
+} as const;
+
 export type SignServerState = 'IDLE' | 'SIGNING' | 'PROCESSING';
 
 export type SignClientStatus =
@@ -8,10 +16,17 @@ export type SignClientStatus =
 
 export interface SignServerMessage {
   state: SignServerState;
+  segmentId?: number;
   word?: string;
   confidence?: number;
   sentence?: string;
+  glosses?: string[];
   final?: boolean;
+  committed?: boolean;
+  rejected?: boolean;
+  top3?: SignCandidate[];
+  det?: SignDetectionInfo;
+  debug?: SignDebugInfo;
 }
 
 export interface SignClientOptions {
@@ -19,6 +34,7 @@ export interface SignClientOptions {
   WebSocketCtor?: typeof WebSocket;
   reconnectDelayMs?: number;
   maxReconnectDelayMs?: number;
+  busyStaleMs?: number;
   onMessage?: (msg: SignServerMessage) => void;
   onStatusChange?: (status: SignClientStatus) => void;
 }
@@ -27,6 +43,12 @@ export interface SignClient {
   connect: () => void;
   close: () => void;
   sendFrame: (jpeg: Blob | ArrayBuffer | Uint8Array<ArrayBuffer>) => boolean;
+  sendTimestampedFrame?: (
+    jpeg: Blob | ArrayBuffer | Uint8Array<ArrayBuffer>,
+    timestampMs: number,
+  ) => Promise<boolean>;
+  isBusy?: () => boolean;
+  undo?: () => void;
   reset: () => void;
   getStatus: () => SignClientStatus;
   isConnected: () => boolean;
@@ -46,12 +68,35 @@ export function getDefaultSignServerUrl(): string {
   return 'ws://localhost:8000/ws/sign';
 }
 
+export async function packTimestampedFrame(
+  jpeg: Blob | ArrayBuffer | Uint8Array<ArrayBuffer>,
+  timestampMs: number,
+): Promise<Uint8Array<ArrayBuffer>> {
+  let bytes: Uint8Array;
+  if (jpeg instanceof Uint8Array) {
+    bytes = jpeg;
+  } else if (jpeg instanceof ArrayBuffer) {
+    bytes = new Uint8Array(jpeg);
+  } else {
+    bytes = new Uint8Array(await jpeg.arrayBuffer());
+  }
+
+  const out = new Uint8Array(10 + bytes.length);
+  out[0] = 0x53; // 'S'
+  out[1] = 0x4b; // 'K'
+  const view = new DataView(out.buffer);
+  view.setFloat64(2, timestampMs, true);
+  out.set(bytes, 10);
+  return out;
+}
+
 export function createSignClient(options: SignClientOptions = {}): SignClient {
   const {
     url = getDefaultSignServerUrl(),
     WebSocketCtor = globalThis.WebSocket,
-    reconnectDelayMs = 1500,
-    maxReconnectDelayMs = 10000,
+    reconnectDelayMs = SIGN_CLIENT_CONFIG.reconnectDelayMs,
+    maxReconnectDelayMs = SIGN_CLIENT_CONFIG.maxReconnectDelayMs,
+    busyStaleMs = SIGN_CLIENT_CONFIG.busyStaleMs,
     onMessage,
     onStatusChange,
   } = options;
@@ -62,6 +107,8 @@ export function createSignClient(options: SignClientOptions = {}): SignClient {
   let manuallyClosed = false;
   let retryAttempt = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let awaitingReply = false;
+  let lastSentAt = 0;
 
   function setStatus(next: SignClientStatus): void {
     if (status === next) return;
@@ -109,10 +156,12 @@ export function createSignClient(options: SignClientOptions = {}): SignClient {
 
     ws.addEventListener('open', () => {
       retryAttempt = 0;
+      awaitingReply = false;
       setStatus('connected');
     });
 
     ws.addEventListener('message', (event: MessageEvent) => {
+      awaitingReply = false;
       if (typeof event.data !== 'string') return;
       try {
         const parsed = JSON.parse(event.data) as SignServerMessage;
@@ -121,12 +170,22 @@ export function createSignClient(options: SignClientOptions = {}): SignClient {
             parsed.state === 'IDLE' &&
             !parsed.word &&
             !parsed.sentence &&
-            !parsed.final;
+            !parsed.final &&
+            !parsed.top3 &&
+            !parsed.debug &&
+            !Array.isArray(parsed.glosses);
           const hasLatchedResult = Boolean(
-            lastMessage && (lastMessage.word || lastMessage.sentence || lastMessage.final),
+            lastMessage &&
+              (lastMessage.word ||
+                lastMessage.sentence ||
+                lastMessage.final ||
+                lastMessage.top3 ||
+                lastMessage.debug),
           );
           if (!isBareIdleHeartbeat || !hasLatchedResult) {
             lastMessage = parsed;
+          } else if (parsed.det && lastMessage) {
+            lastMessage = { ...lastMessage, det: parsed.det };
           }
           onMessage?.(parsed);
         }
@@ -136,6 +195,7 @@ export function createSignClient(options: SignClientOptions = {}): SignClient {
     });
 
     ws.addEventListener('error', () => {
+      awaitingReply = false;
       if (!manuallyClosed) {
         setStatus('server not reachable');
       }
@@ -143,6 +203,7 @@ export function createSignClient(options: SignClientOptions = {}): SignClient {
 
     ws.addEventListener('close', () => {
       ws = null;
+      awaitingReply = false;
       if (manuallyClosed) {
         setStatus('disconnected');
       } else {
@@ -160,6 +221,7 @@ export function createSignClient(options: SignClientOptions = {}): SignClient {
 
   function close(): void {
     manuallyClosed = true;
+    awaitingReply = false;
     clearReconnectTimer();
     if (ws) {
       try {
@@ -172,15 +234,53 @@ export function createSignClient(options: SignClientOptions = {}): SignClient {
     setStatus('disconnected');
   }
 
+  function isBusy(): boolean {
+    if (!ws || ws.readyState !== 1) return false;
+    if (typeof ws.bufferedAmount === 'number' && ws.bufferedAmount > 0) {
+      return true;
+    }
+    if (awaitingReply && Date.now() - lastSentAt < busyStaleMs) {
+      return true;
+    }
+    return false;
+  }
+
   function sendFrame(jpeg: Blob | ArrayBuffer | Uint8Array<ArrayBuffer>): boolean {
     if (!ws || ws.readyState !== 1) {
       return false;
     }
+    awaitingReply = true;
+    lastSentAt = Date.now();
     ws.send(jpeg);
     return true;
   }
 
+  async function sendTimestampedFrame(
+    jpeg: Blob | ArrayBuffer | Uint8Array<ArrayBuffer>,
+    timestampMs: number,
+  ): Promise<boolean> {
+    if (!ws || ws.readyState !== 1) {
+      return false;
+    }
+    const packed = await packTimestampedFrame(jpeg, timestampMs);
+    if (!ws || ws.readyState !== 1) {
+      return false;
+    }
+    awaitingReply = true;
+    lastSentAt = Date.now();
+    ws.send(packed);
+    return true;
+  }
+
+  function undo(): void {
+    awaitingReply = false;
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ type: 'undo' }));
+    }
+  }
+
   function reset(): void {
+    awaitingReply = false;
     if (ws && ws.readyState === 1) {
       ws.send(JSON.stringify({ type: 'reset' }));
     }
@@ -190,6 +290,9 @@ export function createSignClient(options: SignClientOptions = {}): SignClient {
     connect,
     close,
     sendFrame,
+    sendTimestampedFrame,
+    isBusy,
+    undo,
     reset,
     getStatus: () => status,
     isConnected: () => status === 'connected' && ws?.readyState === 1,

@@ -36,16 +36,29 @@ export function stopCameraStream(stream: MediaStream | null): void {
   }
 }
 
+export const SIGN_CAMERA_CONFIG = {
+  targetWidth: 320,
+  targetHeight: 240,
+  frameIntervalMs: 35, // ~28.6 FPS (within 25-30 FPS target)
+} as const;
+
 export function captureVideoFrame(
   video: HTMLVideoElement,
   canvas: HTMLCanvasElement,
+  maxWidth: number = SIGN_CAMERA_CONFIG.targetWidth,
+  maxHeight: number = SIGN_CAMERA_CONFIG.targetHeight,
 ): SignFrameInput | null {
   if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
     return null;
   }
 
-  const width = video.videoWidth;
-  const height = video.videoHeight;
+  const scale = Math.min(
+    1,
+    maxWidth / video.videoWidth,
+    maxHeight / video.videoHeight,
+  );
+  const width = Math.max(2, Math.round(video.videoWidth * scale));
+  const height = Math.max(2, Math.round(video.videoHeight * scale));
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;

@@ -84,10 +84,39 @@ export interface SignFrameInput {
   demoLabel?: string;
 }
 
+export interface SignCandidate {
+  label: string;
+  confidence: number;
+}
+
+export interface SignDetectionInfo {
+  lh: boolean;
+  rh: boolean;
+  pose: boolean;
+}
+
+export interface SignDebugInfo {
+  frames: number;
+  trim_len: number;
+  hands_detected: number;
+  hand_ratio: number;
+  raw_top5: SignCandidate[];
+  vocab_mass: number;
+  restricted_top3: SignCandidate[];
+  reason: string;
+}
+
 export interface SignPrediction {
   label: string;
   confidence: number;
   isFinal?: boolean;
+  committed?: boolean;
+  rejected?: boolean;
+  segmentId?: number;
+  glosses?: string[];
+  top3?: SignCandidate[];
+  detection?: SignDetectionInfo;
+  debug?: SignDebugInfo;
 }
 
 export type SignModelPredictor = (

@@ -297,10 +297,15 @@ export function SettingsPage() {
             users.
           </p>
           <p style={{ fontSize: '0.84375rem', color: 'var(--color-text-muted)' }}>
-            ISL Sign Model:{' '}
+            Sign Model:{' '}
             {isSignModelConnected() ? 'Connected' : 'Demo Mode ready'} • Sound
             Alert Model:{' '}
             {isSoundModelConnected() ? 'Connected' : 'Demo Mode ready'}
+          </p>
+          <p style={{ fontSize: '0.84375rem', color: 'var(--color-text-muted)' }}>
+            ASL model and vocabulary come from the Google Kaggle{' '}
+            <code>asl-signs</code> competition (PopSign ASL) and are subject to
+            the competition rules.
           </p>
           <p style={{ fontSize: '0.84375rem', color: 'var(--color-text-muted)' }}>
             Camera and microphone data are processed locally on your device and

@@ -41,7 +41,7 @@ For each task:
 
 ## Repository state
 
-- `backend/` contains a working offline Python ISL-to-sentence prototype (MediaPipe Holistic, PyTorch `ISLNet`, OpenCV).
-- `frontend/` is the approved React + TypeScript PWA product (`pages/`, `components/`, `context/`, `hooks/`, `services/`, `styles/`, `public/sw.js`).
-- `frontend/src/engine/` contains framework-free ES-module parts (`core/*`, `tests/*`) that plug into `frontend/src/services/` via `registerSoundClassifier` and `registerSignModelPredictor` (`app/`, `harness`, and `vite-plugin-pwa` are dropped).
-- `docs/` contains `PROGRESS.md` (single handoff file), `INTERFACES.md`, `DECISIONS.md`, `DEVELOPMENT_ROADMAP.md`, `FRONTEND_HANDOFF.md`, and planning stubs (`APP_FLOW.md`, `BACKEND_SCHEMA.md`, `IMPLEMENTATION_PLAN.md`, `PRODUCT_REQUIREMENTS.md`, `TECHNICAL_REQUIREMENTS.md`, `UI_UX_DESIGN_BRIEF.md`).
+- `backend/` runs the offline FastAPI WebSocket sign-to-sentence server (MediaPipe Holistic Tasks, `asl-signs.onnx` via ONNX Runtime, OpenCV, rule-based `sentence_builder.py`).
+- `frontend/` is the React + TypeScript PWA product (`pages/`, `components/`, `context/`, `hooks/`, `services/`, `styles/`, `public/sw.js`).
+- `frontend/src/engine/` contains framework-free ES-module parts (`core/*`, `ml/*`, `tests/*`) that plug into `frontend/src/services/` via `registerSoundClassifier` and `registerSignModelPredictor`.
+- `docs/` contains `PROGRESS.md`, `INTERFACES.md`, `DECISIONS.md`, `DEVELOPMENT_ROADMAP.md`, and `FRONTEND_HANDOFF.md`.

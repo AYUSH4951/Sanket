@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActionButton } from '../../components/buttons/ActionButton';
 import { Icon } from '../../components/common/Icon';
+import { SignDebugOverlay } from '../../components/common/SignDebugOverlay';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { AppShell } from '../../components/layout/AppShell';
 import { TopBar } from '../../components/navigation/TopBar';
 import { getLanguageOption } from '../../data/languages';
 import { useApp } from '../../hooks/useApp';
 import {
+  SIGN_CAMERA_CONFIG,
   captureVideoFrame,
   isCameraSupported,
   startCameraStream,
@@ -15,15 +17,21 @@ import {
 import { queryMediaPermission } from '../../services/permissions/permissionsService';
 import {
   DEMO_ISL_SIGNS,
+  clearSignSession,
   isSignModelConnected,
   predictSign,
+  undoLastSignWord,
 } from '../../services/signRecognition/signRecognitionService';
 import {
   isTtsSupported,
   speakText,
   stopSpeaking,
 } from '../../services/textToSpeech/ttsService';
-import type { PermissionStateValue, SignPrediction } from '../../types';
+import type {
+  PermissionStateValue,
+  SignDetectionInfo,
+  SignPrediction,
+} from '../../types';
 
 export function SignToSpeechPage() {
   const { navigate, settings } = useApp();
@@ -31,6 +39,7 @@ export function SignToSpeechPage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const loopTimerRef = useRef<number | null>(null);
+  const loopActiveRef = useRef(false);
   const inFlightRef = useRef(false);
   const lastSpokenFinalRef = useRef<string | null>(null);
 
@@ -39,25 +48,31 @@ export function SignToSpeechPage() {
   const [cameraActive, setCameraActive] = useState(false);
   const [recognizing, setRecognizing] = useState(false);
   const [prediction, setPrediction] = useState<SignPrediction | null>(null);
+  const [detection, setDetection] = useState<SignDetectionInfo | null>(null);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
   const [predictionSource, setPredictionSource] = useState<
     'model' | 'demo' | null
   >(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [speakFeedback, setSpeakFeedback] = useState<string | null>(null);
+  const [glosses, setGlosses] = useState<string[]>([]);
+  const [backendMode, setBackendMode] = useState<'asl_onnx' | 'isl'>('asl_onnx');
+  const [activeWords, setActiveWords] = useState<string[]>([]);
 
   const modelConnected = isSignModelConnected();
   const cameraSupported = isCameraSupported();
   const languageOption = getLanguageOption(settings.language);
 
   const stopRecognitionLoop = useCallback(() => {
+    loopActiveRef.current = false;
     if (loopTimerRef.current !== null) {
-      window.clearInterval(loopTimerRef.current);
+      window.clearTimeout(loopTimerRef.current);
       loopTimerRef.current = null;
     }
     inFlightRef.current = false;
     lastSpokenFinalRef.current = null;
     setLiveStatus(null);
+    setDetection(null);
     setRecognizing(false);
   }, []);
 
@@ -73,11 +88,26 @@ export function SignToSpeechPage() {
 
   useEffect(() => {
     void queryMediaPermission('camera').then(setPermission);
+    if (modelConnected) {
+      void fetch('/api/words')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { mode?: string; demo_mode?: boolean; words?: string[] } | null) => {
+          if (data?.mode === 'isl' || data?.mode === 'asl_onnx') {
+            setBackendMode(data.mode);
+          }
+          if (data?.demo_mode && Array.isArray(data.words)) {
+            setActiveWords(data.words);
+          }
+        })
+        .catch(() => {
+          // Backend optional
+        });
+    }
     return () => {
       stopCamera();
       stopSpeaking();
     };
-  }, [stopCamera]);
+  }, [modelConnected, stopCamera]);
 
   const startCamera = useCallback(
     async (mode: 'user' | 'environment' = facingMode) => {
@@ -158,22 +188,40 @@ export function SignToSpeechPage() {
     }
 
     setRecognizing(true);
+    loopActiveRef.current = true;
 
     if (!modelConnected) {
       return;
     }
 
     const runSingleInference = async () => {
-      if (inFlightRef.current || !videoRef.current || !canvasRef.current) return;
-      const frame = captureVideoFrame(videoRef.current, canvasRef.current);
+      if (!loopActiveRef.current || inFlightRef.current || !videoRef.current || !canvasRef.current) {
+        return;
+      }
+      const frame = captureVideoFrame(
+        videoRef.current,
+        canvasRef.current,
+        SIGN_CAMERA_CONFIG.targetWidth,
+        SIGN_CAMERA_CONFIG.targetHeight,
+      );
       if (!frame) return;
       inFlightRef.current = true;
       try {
         const result = await predictSign(frame);
-        if (result.confidence > 0) {
+        if (result.detection) {
+          setDetection(result.detection);
+        }
+        if (Array.isArray(result.glosses)) {
+          setGlosses(result.glosses);
+        }
+        if (result.confidence > 0 || result.rejected || (result.top3 && result.top3.length > 0)) {
           setPrediction(result);
           setPredictionSource('model');
-          setLiveStatus(null);
+          setLiveStatus(
+            result.rejected && result.label !== 'not recognised'
+              ? 'Last segment: not recognised'
+              : null,
+          );
           if (result.isFinal) {
             if (
               settings.voiceOutput &&
@@ -187,6 +235,13 @@ export function SignToSpeechPage() {
             lastSpokenFinalRef.current = null;
           }
         } else {
+          if (
+            Array.isArray(result.glosses) &&
+            result.glosses.length === 0 &&
+            result.label === 'Show a sign...'
+          ) {
+            setPrediction(null);
+          }
           if (result.label === 'Signing...') {
             lastSpokenFinalRef.current = null;
           }
@@ -202,10 +257,19 @@ export function SignToSpeechPage() {
       }
     };
 
-    await runSingleInference();
-    loopTimerRef.current = window.setInterval(() => {
-      void runSingleInference();
-    }, 110);
+    const scheduleLoop = async () => {
+      if (!loopActiveRef.current) return;
+      const t0 = performance.now();
+      await runSingleInference();
+      if (!loopActiveRef.current) return;
+      const elapsed = performance.now() - t0;
+      const delay = Math.max(8, SIGN_CAMERA_CONFIG.frameIntervalMs - elapsed);
+      loopTimerRef.current = window.setTimeout(() => {
+        void scheduleLoop();
+      }, delay);
+    };
+
+    void scheduleLoop();
   };
 
   const handleDemoSample = async (label: string) => {
@@ -226,16 +290,34 @@ export function SignToSpeechPage() {
     setPredictionSource('demo');
   };
 
+  const handleUndoGloss = () => {
+    undoLastSignWord();
+    lastSpokenFinalRef.current = null;
+    setGlosses((prev) => prev.slice(0, -1));
+  };
+
+  const handleClearPrediction = () => {
+    clearSignSession();
+    lastSpokenFinalRef.current = null;
+    setPrediction(null);
+    setGlosses([]);
+    setLiveStatus(null);
+    setPredictionSource(null);
+    setSpeakFeedback(null);
+  };
+
   const handleSpeakPrediction = () => {
     if (!prediction?.label) return;
     speakOutLoud(prediction.label);
   };
 
+  const modeShort = backendMode === 'asl_onnx' ? 'ASL' : 'ISL';
+
   const recognitionStatusLabel = !cameraSupported
     ? 'Camera Unsupported'
     : recognizing
       ? modelConnected
-        ? 'Recognizing ISL'
+        ? `Recognizing ${modeShort}`
         : 'Demo Ready (No ML Model)'
       : cameraActive
         ? 'Camera Active'
@@ -246,7 +328,11 @@ export function SignToSpeechPage() {
       header={
         <TopBar
           title="Sign to Speech"
-          subtitle="Indian Sign Language translator"
+          subtitle={
+            backendMode === 'asl_onnx'
+              ? 'American Sign Language translator'
+              : 'Indian Sign Language translator'
+          }
           onBack={() => navigate('talk-mode')}
           backLabel="Back to Talk Mode"
           rightSlot={
@@ -269,7 +355,7 @@ export function SignToSpeechPage() {
           live={recognizing}
         />
         <StatusBadge
-          label={modelConnected ? 'ISL Model Connected' : 'Demo Mode'}
+          label={modelConnected ? `${modeShort} Model Connected` : 'Demo Mode'}
           tone={modelConnected ? 'success' : 'coral'}
         />
         <StatusBadge
@@ -332,6 +418,23 @@ export function SignToSpeechPage() {
         )}
       </div>
 
+      {recognizing && detection && (
+        <div className="row-wrap" aria-label="Body and hand detection status">
+          <StatusBadge
+            label={`Pose: ${detection.pose ? 'OK' : '--'}`}
+            tone={detection.pose ? 'success' : 'warning'}
+          />
+          <StatusBadge
+            label={`Left Hand: ${detection.lh ? 'OK' : '--'}`}
+            tone={detection.lh ? 'success' : 'neutral'}
+          />
+          <StatusBadge
+            label={`Right Hand: ${detection.rh ? 'OK' : '--'}`}
+            tone={detection.rh ? 'success' : 'neutral'}
+          />
+        </div>
+      )}
+
       {statusError && (
         <div className="feedback-note feedback-note--danger" role="alert">
           {statusError}
@@ -358,6 +461,18 @@ export function SignToSpeechPage() {
         </ActionButton>
       </div>
 
+      {activeWords.length > 0 && (
+        <p
+          style={{
+            fontSize: '0.8125rem',
+            color: 'var(--color-text-muted)',
+            fontWeight: 600,
+          }}
+        >
+          Demo Vocabulary ({activeWords.length}): {activeWords.join(', ')}
+        </p>
+      )}
+
       <section className="prediction-box" aria-live="polite">
         <div
           style={{
@@ -382,16 +497,46 @@ export function SignToSpeechPage() {
           {prediction && (
             <span className="status-badge status-badge--neutral">
               {Math.round(prediction.confidence * 100)}% confidence
+              {prediction.isFinal ? ' • Complete' : ''}
+              {prediction.committed === false ? ' • Top Guess' : ''}
               {predictionSource === 'demo' ? ' • Demo' : ''}
             </span>
           )}
         </div>
+
+        {glosses.length > 0 && (
+          <p
+            style={{
+              fontSize: '0.8125rem',
+              fontWeight: 700,
+              color: 'var(--color-text-muted)',
+            }}
+          >
+            Raw Glosses: {glosses.join(' + ')}
+          </p>
+        )}
 
         <p className="prediction-box__text">
           {prediction
             ? prediction.label
             : liveStatus || 'Waiting for sign input...'}
         </p>
+        {prediction?.top3 && prediction.top3.length > 0 && (
+          <div className="row-wrap" aria-label="Top 3 sign predictions">
+            {prediction.top3.map((cand, index) => (
+              <span
+                key={`${cand.label}-${index}`}
+                className={`status-badge ${
+                  index === 0 && prediction.committed
+                    ? 'status-badge--success'
+                    : 'status-badge--neutral'
+                }`}
+              >
+                #{index + 1} {cand.label} ({Math.round(cand.confidence * 100)}%)
+              </span>
+            ))}
+          </div>
+        )}
         {prediction && liveStatus && (
           <p
             style={{
@@ -414,15 +559,16 @@ export function SignToSpeechPage() {
             <span>Speak Text</span>
           </ActionButton>
           <ActionButton
+            variant="outline"
+            onClick={handleUndoGloss}
+            disabled={glosses.length === 0}
+          >
+            <span>Undo</span>
+          </ActionButton>
+          <ActionButton
             variant="ghost"
-            onClick={() => {
-              lastSpokenFinalRef.current = null;
-              setPrediction(null);
-              setLiveStatus(null);
-              setPredictionSource(null);
-              setSpeakFeedback(null);
-            }}
-            disabled={!prediction}
+            onClick={handleClearPrediction}
+            disabled={!prediction && glosses.length === 0}
           >
             <Icon name="refresh" size={18} />
             <span>Clear</span>
@@ -441,6 +587,8 @@ export function SignToSpeechPage() {
           </p>
         )}
       </section>
+
+      <SignDebugOverlay debug={prediction?.debug} />
 
       {(!modelConnected || statusError) && (
         <section

@@ -113,4 +113,43 @@ describe('ml/signPredictor', () => {
       isFinal: true,
     });
   });
+
+  it('skips encoding when busy and forwards top3, committed, and detection', async () => {
+    const encodeFrame = vi.fn(async () => new Uint8Array([0xff, 0xd8]));
+    const client = makeMockClient({
+      isBusy: () => true,
+      getLastMessage: () => ({
+        state: 'IDLE',
+        word: 'hello',
+        confidence: 0.44,
+        committed: false,
+        top3: [
+          { label: 'hello', confidence: 0.44 },
+          { label: 'morning', confidence: 0.18 },
+          { label: 'good', confidence: 0.09 },
+        ],
+        det: { lh: false, rh: true, pose: true },
+      }),
+    });
+    const predict = createSignPredictor({ client, encodeFrame });
+    const fakeImageData = {
+      width: 2,
+      height: 2,
+      data: new Uint8ClampedArray(16),
+    } as ImageData;
+
+    const res = await predict({ imageData: fakeImageData, width: 2, height: 2, timestamp: 99 });
+    expect(encodeFrame).not.toHaveBeenCalled();
+    expect(res).toEqual({
+      label: 'hello',
+      confidence: 0.44,
+      committed: false,
+      top3: [
+        { label: 'hello', confidence: 0.44 },
+        { label: 'morning', confidence: 0.18 },
+        { label: 'good', confidence: 0.09 },
+      ],
+      detection: { lh: false, rh: true, pose: true },
+    });
+  });
 });
