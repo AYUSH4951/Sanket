@@ -26,7 +26,7 @@ jobs:
         run: |
           SDK_MGR="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
           (yes || true) | "$SDK_MGR" --licenses >/dev/null
-          "$SDK_MGR" "platforms;android-37"
+          "$SDK_MGR" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
