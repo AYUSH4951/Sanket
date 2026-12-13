@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { ModeCard } from '../../components/cards/ModeCard';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { Icon } from '../../components/common/Icon';
@@ -8,6 +9,7 @@ import { useApp } from '../../hooks/useApp';
 export function HomePage() {
   const { navigate, isOnline, canInstall, isInstalled, promptInstall } =
     useApp();
+  const { t } = useTranslation();
 
   return (
     <AppShell
@@ -18,24 +20,21 @@ export function HomePage() {
             type="button"
             className="icon-btn"
             onClick={() => navigate('settings')}
-            aria-label="Open Settings"
+            aria-label={t('common.openSettings')}
           >
             <Icon name="settings" size={20} />
-            <span>Settings</span>
+            <span>{t('common.settings')}</span>
           </button>
         </header>
       }
     >
-      <section className="home-welcome" aria-label="Welcome">
-        <h1 className="home-welcome__title">Welcome to Sanket</h1>
-        <p className="home-welcome__subtitle">
-          Choose a mode below to communicate or monitor important sounds around
-          you.
-        </p>
+      <section className="home-welcome" aria-label={t('home.welcomeAria')}>
+        <h1 className="home-welcome__title">{t('home.title')}</h1>
+        <p className="home-welcome__subtitle">{t('home.subtitle')}</p>
 
         <div className="home-status-row">
           <StatusBadge
-            label={isOnline ? 'Online' : 'Offline Ready'}
+            label={isOnline ? t('common.online') : t('home.offlineReady')}
             tone={isOnline ? 'success' : 'warning'}
             live={isOnline}
           />
@@ -46,29 +45,29 @@ export function HomePage() {
               onClick={() => void promptInstall()}
             >
               <Icon name="download" size={16} />
-              <span>Install App</span>
+              <span>{t('home.installApp')}</span>
             </button>
           )}
           {isInstalled && (
-            <StatusBadge label="Installed PWA" tone="neutral" />
+            <StatusBadge label={t('home.installedPwa')} tone="neutral" />
           )}
         </div>
       </section>
 
-      <section className="home-cards" aria-label="Primary modes">
+      <section className="home-cards" aria-label={t('home.modesAria')}>
         <ModeCard
           variant="talk"
           icon="talk"
-          title="Talk Mode"
-          description="Sign to Speech, live Speech to Text captions, and one-tap Quick Phrases."
+          title={t('home.talkModeTitle')}
+          description={t('home.talkModeDesc')}
           onClick={() => navigate('talk-mode')}
         />
 
         <ModeCard
           variant="alert"
           icon="alert"
-          title="Alert Mode"
-          description="Detect doorbells, baby cry, fire alarms, and vehicle horns with flash & vibration."
+          title={t('home.alertModeTitle')}
+          description={t('home.alertModeDesc')}
           onClick={() => navigate('alert-mode')}
         />
       </section>
@@ -84,8 +83,7 @@ export function HomePage() {
       >
         <Icon name="shield" size={24} />
         <p style={{ fontSize: '0.875rem', fontWeight: 600 }}>
-          Private by design: camera and microphone streams stay on your device
-          and are never uploaded.
+          {t('home.privacyNote')}
         </p>
       </div>
     </AppShell>
