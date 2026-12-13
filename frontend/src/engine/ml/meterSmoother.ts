@@ -13,6 +13,7 @@ export interface MeterSmootherOptions {
 
 export interface MeterSmoother {
   push: (rawLevel: number) => number | null;
+  getSmoothed: () => number;
   reset: () => void;
 }
 
@@ -60,5 +61,5 @@ export function createMeterSmoother(
     lastEmitAt = -Infinity;
   }
 
-  return { push, reset };
+  return { push, getSmoothed: () => smoothed, reset };
 }

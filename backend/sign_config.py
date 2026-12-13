@@ -52,11 +52,11 @@ EXTENDED_AUTO_COMMIT = False
 
 # --- Focused 12-Word Demo Mode ---
 DEMO_MODE_ENABLED = True  # Restrict predictions strictly to the 12 words in demo_vocab.json
-DEMO_MIN_VOCAB_MASS = 0.0  # 0.0 = never reject; always pick the closest word among demo words
+DEMO_MIN_VOCAB_MASS = 0.07  # Reject resting/non-demo noise (idle logs were 0.01-0.057)
 DEMO_MIN_CONF = 0.35
 DEMO_MIN_MARGIN = 0.10
 DEMO_HIGH_CONF_OVERRIDE = 0.50
-DEMO_CONSECUTIVE_MIN_CONF = 0.0
+DEMO_CONSECUTIVE_MIN_CONF = 0.25
 
 # --- Debug Logging & UI Overlay ---
 DEBUG_OVERLAY = False

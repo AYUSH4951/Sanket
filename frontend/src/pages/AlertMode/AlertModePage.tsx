@@ -55,6 +55,7 @@ export function AlertModePage() {
   const vibrationEnabledRef = useRef(settings.vibrationAlerts);
   const noticeTimerRef = useRef<number | null>(null);
   const meterSmootherRef = useRef(createMeterSmoother());
+  const meterFillRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     vibrationEnabledRef.current = settings.vibrationAlerts;
@@ -115,6 +116,9 @@ export function AlertModePage() {
     const smoother = meterSmootherRef.current;
     const unsubscribeLevel = subscribeAudioLevel((raw) => {
       const next = smoother.push(raw);
+      if (meterFillRef.current) {
+        meterFillRef.current.style.width = `${(smoother.getSmoothed() * 100).toFixed(1)}%`;
+      }
       if (next !== null) {
         setAudioLevel(next);
       }
@@ -320,8 +324,12 @@ export function AlertModePage() {
           aria-valuenow={Math.round(audioLevel * 100)}
         >
           <div
+            ref={meterFillRef}
             className="level-meter__fill"
-            style={{ width: `${Math.round(audioLevel * 100)}%` }}
+            style={{
+              width: `${Math.round(audioLevel * 100)}%`,
+              transition: 'none',
+            }}
           />
         </div>
 
