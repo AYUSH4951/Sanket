@@ -54,10 +54,13 @@ export function AlertDetectedPage() {
     .filter(Boolean)
     .join(' ');
 
-  const detectedTime = new Date(activeAlert.detectedAt).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const detectedTime = new Date(activeAlert.detectedAt).toLocaleTimeString(
+    settings.language,
+    {
+      hour: '2-digit',
+      minute: '2-digit',
+    },
+  );
 
   const handleDismiss = () => {
     stopVibration();

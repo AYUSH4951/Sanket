@@ -4,6 +4,7 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
   {
     code: 'en-IN',
     name: 'English (India)',
+    nameKey: 'languages.enIn',
     nativeName: 'English (IN)',
     ttsLang: 'en-IN',
     speechLang: 'en-IN',
@@ -11,6 +12,7 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
   {
     code: 'hi-IN',
     name: 'Hindi (India)',
+    nameKey: 'languages.hiIn',
     nativeName: 'हिन्दी',
     ttsLang: 'hi-IN',
     speechLang: 'hi-IN',
@@ -18,6 +20,7 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
   {
     code: 'en-US',
     name: 'English (US)',
+    nameKey: 'languages.enUs',
     nativeName: 'English (US)',
     ttsLang: 'en-US',
     speechLang: 'en-US',

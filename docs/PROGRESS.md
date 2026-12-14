@@ -21,7 +21,7 @@ After each task: run npm test and npm run build in frontend/, tick PROGRESS.md, 
 action, commit. If credits/tokens may run out, commit a working stub first.
 
 ## Next action
-> Run live device QA on Alert Mode (doorbell, baby cry, vehicle horn, fire alarm) and Sign-to-Speech WebSocket server, and evaluate Capacitor native wrapper if screen-off background mic monitoring is required.
+> Finish Step 2 Group 2: convert service error messages to stable i18n keys (`permissions`, `speechRecognition`, `camera`, `soundAlert`, `tts`, `signRecognition`, `customPhrases`) and add Hindi TTS voice fallback detection.
 
 ## Status
 | ID | Task | Status | Notes |

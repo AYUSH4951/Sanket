@@ -56,6 +56,7 @@ export interface QuickPhrase {
 export interface LanguageOption {
   code: LanguageCode;
   name: string;
+  nameKey?: string;
   nativeName: string;
   ttsLang: string;
   speechLang: string;

@@ -293,5 +293,20 @@
     "prompt": "prompt",
     "unsupported": "unsupported",
     "unknown": "unknown"
+  },
+  "languages": {
+    "enIn": "English (India)",
+    "hiIn": "Hindi (India)",
+    "enUs": "English (US)"
+  },
+  "debugOverlay": {
+    "ariaLabel": "Recognition debug overlay",
+    "title": "Debug Overlay",
+    "reason": "Reason: {{reason}}",
+    "frames": "Frames: {{frames}} (trimmed {{trimmed}})",
+    "hands": "Hands: {{detected}}/{{total}} ({{percent}}%)",
+    "vocabMass": "vocab_mass: {{mass}} ({{percent}}%)",
+    "rawTop5": "Raw Top-5 (all 250):",
+    "restrictedTop3": "Restricted Top-3 (demo vocab):"
   }
 }

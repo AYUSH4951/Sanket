@@ -293,5 +293,20 @@
     "prompt": "पूछना बाकी",
     "unsupported": "समर्थित नहीं",
     "unknown": "अज्ञात"
+  },
+  "languages": {
+    "enIn": "अंग्रेज़ी (भारत)",
+    "hiIn": "हिंदी (भारत)",
+    "enUs": "अंग्रेज़ी (US)"
+  },
+  "debugOverlay": {
+    "ariaLabel": "पहचान डीबग ओवरले",
+    "title": "डीबग ओवरले",
+    "reason": "कारण: {{reason}}",
+    "frames": "फ़्रेम: {{frames}} (छांटे गए {{trimmed}})",
+    "hands": "हाथ: {{detected}}/{{total}} ({{percent}}%)",
+    "vocabMass": "vocab_mass: {{mass}} ({{percent}}%)",
+    "rawTop5": "शीर्ष-5 अनुमान (सभी 250):",
+    "restrictedTop3": "सीमित शीर्ष-3 (डेमो शब्दावली):"
   }
 }
