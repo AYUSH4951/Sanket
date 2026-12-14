@@ -1,3 +1,6 @@
+import { useTranslation } from 'react-i18next';
+import { useApp } from '../../hooks/useApp';
+import { translateSignWord } from '../../i18n/signWords';
 import type { SignDebugInfo } from '../../types';
 
 interface SignDebugOverlayProps {
@@ -5,47 +8,57 @@ interface SignDebugOverlayProps {
 }
 
 export function SignDebugOverlay({ debug }: SignDebugOverlayProps) {
+  const { t } = useTranslation();
+  const { settings } = useApp();
+
   if (!debug) return null;
 
   return (
     <section
       className="surface-card"
-      aria-label="Recognition debug overlay"
+      aria-label={t('debugOverlay.ariaLabel')}
       style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.8125rem' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <strong style={{ color: 'var(--color-teal)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-          Debug Overlay
+          {t('debugOverlay.title')}
         </strong>
         <span className="status-badge status-badge--neutral">
-          Reason: {debug.reason}
+          {t('debugOverlay.reason', { reason: debug.reason })}
         </span>
       </div>
 
       <div className="row-wrap">
         <span className="status-badge status-badge--neutral">
-          Frames: {debug.frames} (trimmed {debug.trim_len})
+          {t('debugOverlay.frames', { frames: debug.frames, trimmed: debug.trim_len })}
         </span>
         <span className="status-badge status-badge--neutral">
-          Hands: {debug.hands_detected}/{debug.frames} ({Math.round(debug.hand_ratio * 100)}%)
+          {t('debugOverlay.hands', {
+            detected: debug.hands_detected,
+            total: debug.frames,
+            percent: Math.round(debug.hand_ratio * 100),
+          })}
         </span>
         <span
           className={`status-badge ${
             debug.vocab_mass >= 0.3 ? 'status-badge--success' : 'status-badge--warning'
           }`}
         >
-          vocab_mass: {debug.vocab_mass.toFixed(3)} ({(debug.vocab_mass * 100).toFixed(1)}%)
+          {t('debugOverlay.vocabMass', {
+            mass: debug.vocab_mass.toFixed(3),
+            percent: (debug.vocab_mass * 100).toFixed(1),
+          })}
         </span>
       </div>
 
       <div>
         <div style={{ fontWeight: 700, marginBottom: 4, color: 'var(--color-text-muted)' }}>
-          Raw Top-5 (all 250):
+          {t('debugOverlay.rawTop5')}
         </div>
         <div className="row-wrap">
           {debug.raw_top5.map((c, idx) => (
             <span key={`raw-${c.label}-${idx}`} className="status-badge status-badge--neutral">
-              {idx + 1}. {c.label} ({(c.confidence * 100).toFixed(1)}%)
+              {idx + 1}. {translateSignWord(c.label, settings.language)} ({(c.confidence * 100).toFixed(1)}%)
             </span>
           ))}
         </div>
@@ -53,7 +66,7 @@ export function SignDebugOverlay({ debug }: SignDebugOverlayProps) {
 
       <div>
         <div style={{ fontWeight: 700, marginBottom: 4, color: 'var(--color-text-muted)' }}>
-          Restricted Top-3 (demo vocab):
+          {t('debugOverlay.restrictedTop3')}
         </div>
         <div className="row-wrap">
           {debug.restricted_top3.map((c, idx) => (
@@ -65,7 +78,7 @@ export function SignDebugOverlay({ debug }: SignDebugOverlayProps) {
                   : 'status-badge--neutral'
               }`}
             >
-              {idx + 1}. {c.label} ({(c.confidence * 100).toFixed(1)}%)
+              {idx + 1}. {translateSignWord(c.label, settings.language)} ({(c.confidence * 100).toFixed(1)}%)
             </span>
           ))}
         </div>

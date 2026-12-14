@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useApp } from '../../hooks/useApp';
 import { Icon } from '../common/Icon';
 
@@ -14,6 +15,7 @@ export function AppShell({
   hideOfflineBanner = false,
 }: AppShellProps) {
   const { isOnline } = useApp();
+  const { t } = useTranslation();
 
   return (
     <div className="app-shell">
@@ -21,10 +23,7 @@ export function AppShell({
       {!hideOfflineBanner && !isOnline && (
         <div className="offline-banner" role="status" aria-live="polite">
           <Icon name="offline" size={18} />
-          <span>
-            Offline mode active — Quick Phrases, camera, and local shell remain
-            available.
-          </span>
+          <span>{t('shell.offlineBanner')}</span>
         </div>
       )}
       <main className="app-main">{children}</main>

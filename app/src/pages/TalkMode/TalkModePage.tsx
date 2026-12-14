@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { ModeCard } from '../../components/cards/ModeCard';
 import { Icon } from '../../components/common/Icon';
 import { AppShell } from '../../components/layout/AppShell';
@@ -6,21 +7,22 @@ import { useApp } from '../../hooks/useApp';
 
 export function TalkModePage() {
   const { navigate } = useApp();
+  const { t } = useTranslation();
 
   return (
     <AppShell
       header={
         <TopBar
-          title="Talk Mode"
-          subtitle="Choose how you want to communicate"
+          title={t('talkMode.title')}
+          subtitle={t('talkMode.subtitle')}
           onBack={() => navigate('home')}
-          backLabel="Back to Home"
+          backLabel={t('common.backToHome')}
           rightSlot={
             <button
               type="button"
               className="icon-btn icon-btn--compact"
               onClick={() => navigate('settings')}
-              aria-label="Open Settings"
+              aria-label={t('common.openSettings')}
             >
               <Icon name="settings" size={20} />
             </button>
@@ -30,37 +32,37 @@ export function TalkModePage() {
     >
       <section
         style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
-        aria-label="Talk Mode tools"
+        aria-label={t('talkMode.toolsAria')}
       >
         <ModeCard
           variant="sub"
           icon="sign"
-          title="Sign to Speech"
-          description="Use your camera to translate Indian Sign Language into text and spoken voice."
+          title={t('talkMode.signToSpeechTitle')}
+          description={t('talkMode.signToSpeechDesc')}
           onClick={() => navigate('sign-to-speech')}
         />
 
         <ModeCard
           variant="sub"
           icon="mic"
-          title="Speech to Text"
-          description="See large, real-time captions of what people around you are saying."
+          title={t('talkMode.speechToTextTitle')}
+          description={t('talkMode.speechToTextDesc')}
           onClick={() => navigate('speech-to-text')}
         />
 
         <ModeCard
           variant="sub"
           icon="phrases"
-          title="Quick Phrases"
-          description="Tap large buttons for urgent, everyday, or your own pinned custom phrases."
+          title={t('talkMode.quickPhrasesTitle')}
+          description={t('talkMode.quickPhrasesDesc')}
           onClick={() => navigate('quick-phrases')}
         />
 
         <ModeCard
           variant="sub"
           icon="keyboard"
-          title="Type to Speak & Reply"
-          description="Type any sentence to speak aloud offline, or let a listener type a large-text reply."
+          title={t('talkMode.typeToTalkTitle')}
+          description={t('talkMode.typeToTalkDesc')}
           onClick={() => navigate('type-to-talk')}
         />
       </section>

@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import i18n, { mapSettingsLanguage } from '../i18n';
 import {
   clearCachedAppData,
   DEFAULT_SETTINGS,
@@ -49,6 +50,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [activeAlert, setActiveAlert] = useState<DetectedAlert | null>(null);
   const isOnline = useOnlineStatus();
   const { canInstall, isInstalled, promptInstall } = useInstallPrompt();
+
+  useEffect(() => {
+    const lng = mapSettingsLanguage(settings.language);
+    if (i18n.language !== lng) {
+      void i18n.changeLanguage(lng);
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = settings.language;
+    }
+  }, [settings.language]);
 
   useEffect(() => {
     const onHashChange = () => {

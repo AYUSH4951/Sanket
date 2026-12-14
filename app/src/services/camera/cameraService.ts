@@ -12,7 +12,7 @@ export async function startCameraStream(
   facingMode: 'user' | 'environment' = 'user',
 ): Promise<MediaStream> {
   if (!isCameraSupported()) {
-    throw new Error('Camera access is not supported in this browser.');
+    throw new Error('errors.media.cameraUnsupported');
   }
 
   try {

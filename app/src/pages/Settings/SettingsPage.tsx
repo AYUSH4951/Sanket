@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../../components/buttons/ActionButton';
 import { Icon } from '../../components/common/Icon';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -7,6 +8,7 @@ import { AppShell } from '../../components/layout/AppShell';
 import { TopBar } from '../../components/navigation/TopBar';
 import { SUPPORTED_LANGUAGES } from '../../data/languages';
 import { useApp } from '../../hooks/useApp';
+import { resolveServiceError } from '../../i18n/errorMessage';
 import {
   startCameraStream,
   stopCameraStream,
@@ -29,6 +31,7 @@ export function SettingsPage() {
     resetAllData,
     isOnline,
   } = useApp();
+  const { t } = useTranslation();
 
   const [cameraPerm, setCameraPerm] = useState<PermissionStateValue>('unknown');
   const [micPerm, setMicPerm] = useState<PermissionStateValue>('unknown');
@@ -60,11 +63,9 @@ export function SettingsPage() {
       const stream = await startCameraStream('user');
       stopCameraStream(stream);
       setCameraPerm('granted');
-      setFeedback('Camera permission is granted.');
+      setFeedback(t('settings.cameraGranted'));
     } catch (err) {
-      setPermError(
-        err instanceof Error ? err.message : 'Unable to verify camera access.',
-      );
+      setPermError(resolveServiceError(t, err, 'settings.cameraVerifyError'));
       setCameraPerm(await queryMediaPermission('camera'));
     }
   };
@@ -75,13 +76,9 @@ export function SettingsPage() {
     try {
       await requestMicrophonePermission();
       setMicPerm('granted');
-      setFeedback('Microphone permission is granted.');
+      setFeedback(t('settings.micGranted'));
     } catch (err) {
-      setPermError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to verify microphone access.',
-      );
+      setPermError(resolveServiceError(t, err, 'settings.micVerifyError'));
       setMicPerm(await queryMediaPermission('microphone'));
     }
   };
@@ -90,17 +87,24 @@ export function SettingsPage() {
     setPermError(null);
     await resetAllData();
     setCachedCount(await getCacheCount());
-    setFeedback('Saved preferences and offline caches have been cleared.');
+    setFeedback(t('settings.dataCleared'));
   };
+
+  const signStatus = isSignModelConnected()
+    ? t('common.connected')
+    : t('common.demoModeReady');
+  const soundStatus = isSoundModelConnected()
+    ? t('common.connected')
+    : t('common.demoModeReady');
 
   return (
     <AppShell
       header={
         <TopBar
-          title="Settings"
-          subtitle="Preferences, permissions & offline data"
+          title={t('settings.title')}
+          subtitle={t('settings.subtitle')}
           onBack={() => goBack('home')}
-          backLabel="Back"
+          backLabel={t('common.back')}
         />
       }
     >
@@ -115,8 +119,13 @@ export function SettingsPage() {
         </div>
       )}
 
-      <section className="settings-group" aria-label="Accessibility preferences">
-        <h2 className="settings-group__heading">Communication & Alerts</h2>
+      <section
+        className="settings-group"
+        aria-label={t('settings.communicationAria')}
+      >
+        <h2 className="settings-group__heading">
+          {t('settings.communicationHeading')}
+        </h2>
         <div
           className="surface-card"
           style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
@@ -124,10 +133,10 @@ export function SettingsPage() {
           <div className="setting-row">
             <div className="setting-row__text">
               <label htmlFor="language-select" className="setting-row__title">
-                Language Preference
+                {t('settings.languageLabel')}
               </label>
               <span className="setting-row__desc">
-                Used for Speech-to-Text and spoken Quick Phrases
+                {t('settings.languageDesc')}
               </span>
             </div>
             <select
@@ -148,9 +157,11 @@ export function SettingsPage() {
 
           <div className="setting-row">
             <div className="setting-row__text">
-              <span className="setting-row__title">Voice Output</span>
+              <span className="setting-row__title">
+                {t('settings.voiceOutputLabel')}
+              </span>
               <span className="setting-row__desc">
-                Speak Quick Phrases and Sign predictions aloud
+                {t('settings.voiceOutputDesc')}
               </span>
             </div>
             <ToggleSwitch
@@ -158,17 +169,19 @@ export function SettingsPage() {
               onToggle={() =>
                 updateSettings({ voiceOutput: !settings.voiceOutput })
               }
-              label="Toggle voice output"
+              label={t('settings.voiceOutputAria')}
             />
           </div>
 
           <div className="setting-row">
             <div className="setting-row__text">
-              <span className="setting-row__title">Vibration Alerts</span>
+              <span className="setting-row__title">
+                {t('settings.vibrationLabel')}
+              </span>
               <span className="setting-row__desc">
                 {isVibrationSupported()
-                  ? 'Vibrate when environmental sounds are detected'
-                  : 'Vibration API is not supported on this browser'}
+                  ? t('settings.vibrationSupportedDesc')
+                  : t('settings.vibrationUnsupportedDesc')}
               </span>
             </div>
             <ToggleSwitch
@@ -176,15 +189,17 @@ export function SettingsPage() {
               onToggle={() =>
                 updateSettings({ vibrationAlerts: !settings.vibrationAlerts })
               }
-              label="Toggle vibration alerts"
+              label={t('settings.vibrationAria')}
             />
           </div>
 
           <div className="setting-row">
             <div className="setting-row__text">
-              <span className="setting-row__title">Flash Screen Alerts</span>
+              <span className="setting-row__title">
+                {t('settings.flashLabel')}
+              </span>
               <span className="setting-row__desc">
-                Show a high-visibility pulsing flash on detected alerts
+                {t('settings.flashDesc')}
               </span>
             </div>
             <ToggleSwitch
@@ -192,64 +207,84 @@ export function SettingsPage() {
               onToggle={() =>
                 updateSettings({ flashAlerts: !settings.flashAlerts })
               }
-              label="Toggle flash alerts"
+              label={t('settings.flashAria')}
             />
           </div>
         </div>
       </section>
 
-      <section className="settings-group" aria-label="Device permissions">
-        <h2 className="settings-group__heading">Permissions</h2>
+      <section
+        className="settings-group"
+        aria-label={t('settings.permissionsAria')}
+      >
+        <h2 className="settings-group__heading">
+          {t('settings.permissionsHeading')}
+        </h2>
         <div
           className="surface-card"
           style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
         >
           <div className="setting-row">
             <div className="setting-row__text">
-              <span className="setting-row__title">Camera Access</span>
+              <span className="setting-row__title">
+                {t('settings.cameraAccess')}
+              </span>
               <span className="setting-row__desc">
-                Required for Sign to Speech ({cameraPerm})
+                {t('settings.cameraDesc', {
+                  perm: t(`permissions.${cameraPerm}`),
+                })}
               </span>
             </div>
             <ActionButton
               variant="outline"
               onClick={() => void handleCheckCamera()}
             >
-              Check
+              {t('common.check')}
             </ActionButton>
           </div>
 
           <div className="setting-row">
             <div className="setting-row__text">
-              <span className="setting-row__title">Microphone Access</span>
+              <span className="setting-row__title">
+                {t('settings.micAccess')}
+              </span>
               <span className="setting-row__desc">
-                Required for Speech to Text & Alert Mode ({micPerm})
+                {t('settings.micDesc', {
+                  perm: t(`permissions.${micPerm}`),
+                })}
               </span>
             </div>
             <ActionButton
               variant="outline"
               onClick={() => void handleCheckMic()}
             >
-              Check
+              {t('common.check')}
             </ActionButton>
           </div>
         </div>
       </section>
 
-      <section className="settings-group" aria-label="Offline and storage">
-        <h2 className="settings-group__heading">Offline & Storage</h2>
+      <section
+        className="settings-group"
+        aria-label={t('settings.offlineStorageAria')}
+      >
+        <h2 className="settings-group__heading">
+          {t('settings.offlineStorageHeading')}
+        </h2>
         <div
           className="surface-card"
           style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
         >
           <div className="row-wrap">
             <StatusBadge
-              label={isOnline ? 'Connection: Online' : 'Connection: Offline'}
+              label={t('settings.connectionStatus', {
+                status: isOnline ? t('common.online') : t('common.offline'),
+              })}
               tone={isOnline ? 'success' : 'warning'}
               live={isOnline}
             />
             <StatusBadge
-              label={`Cached files: ${cachedCount}`}
+              label={t('settings.cachedFiles', { count: cachedCount })}
               tone="neutral"
             />
           </div>
@@ -260,39 +295,35 @@ export function SettingsPage() {
             onClick={() => void handleClearCachedData()}
           >
             <Icon name="trash" size={20} />
-            <span>Clear Cached Data & Reset Preferences</span>
+            <span>{t('settings.clearCachedData')}</span>
           </ActionButton>
         </div>
       </section>
 
-      <section className="settings-group" aria-label="About Sanket">
-        <h2 className="settings-group__heading">About Sanket</h2>
+      <section
+        className="settings-group"
+        aria-label={t('settings.aboutAria')}
+      >
+        <h2 className="settings-group__heading">
+          {t('settings.aboutHeading')}
+        </h2>
         <div
           className="surface-card surface-card--tinted"
           style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
         >
           <p style={{ fontWeight: 800, color: 'var(--color-deep-teal)' }}>
-            Sanket Offline App • v1.0.0
+            {t('settings.versionTitle')}
           </p>
-          <p style={{ fontSize: '0.9rem' }}>
-            Communication without barriers. Built as an offline-first
-            accessibility and safety companion for deaf and hard-of-hearing
-            users.
+          <p style={{ fontSize: '0.9rem' }}>{t('settings.aboutDesc')}</p>
+          <p style={{ fontSize: '0.84375rem', color: 'var(--color-text-muted)' }}>
+            {t('settings.modelStatusLine', { signStatus, soundStatus })}
           </p>
           <p style={{ fontSize: '0.84375rem', color: 'var(--color-text-muted)' }}>
-            Sign Model:{' '}
-            {isSignModelConnected() ? 'Connected' : 'Demo Mode ready'} • Sound
-            Alert Model:{' '}
-            {isSoundModelConnected() ? 'Connected' : 'Demo Mode ready'}
+            {t('settings.aslAttributionPrefix')} <code>asl-signs</code>{' '}
+            {t('settings.aslAttributionSuffix')}
           </p>
           <p style={{ fontSize: '0.84375rem', color: 'var(--color-text-muted)' }}>
-            ASL model and vocabulary come from the Google Kaggle{' '}
-            <code>asl-signs</code> competition (PopSign ASL) and are subject to
-            the competition rules.
-          </p>
-          <p style={{ fontSize: '0.84375rem', color: 'var(--color-text-muted)' }}>
-            Camera and microphone data are processed locally on your device and
-            never uploaded to external servers.
+            {t('settings.privacyDesc')}
           </p>
         </div>
       </section>

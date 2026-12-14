@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../../components/buttons/ActionButton';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { AppShell } from '../../components/layout/AppShell';
@@ -6,6 +7,7 @@ import { useApp } from '../../hooks/useApp';
 
 export function SplashPage() {
   const { navigate } = useApp();
+  const { t } = useTranslation();
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -16,17 +18,17 @@ export function SplashPage() {
 
   return (
     <AppShell hideOfflineBanner>
-      <section className="splash-screen" aria-label="Sanket welcome screen">
+      <section className="splash-screen" aria-label={t('splash.ariaLabel')}>
         <div className="splash-center">
           <BrandLogo size="lg" showWordmark={false} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <h1 className="splash-title">SANKET</h1>
-            <p className="splash-tagline">Communication without barriers.</p>
+            <h1 className="splash-title">{t('splash.title')}</h1>
+            <p className="splash-tagline">{t('splash.tagline')}</p>
           </div>
           <div
             className="splash-loader-track"
             role="progressbar"
-            aria-label="Loading Sanket"
+            aria-label={t('splash.loadingLabel')}
           >
             <div className="splash-loader-bar" />
           </div>
@@ -36,7 +38,7 @@ export function SplashPage() {
           variant="ghost"
           onClick={() => navigate('home', { replace: true })}
         >
-          Continue to Home
+          {t('splash.continue')}
         </ActionButton>
       </section>
     </AppShell>

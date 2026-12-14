@@ -22,10 +22,10 @@ export type AlertSeverity = 'info' | 'warning' | 'emergency';
 
 export interface SoundCategoryConfig {
   id: SoundCategoryId;
-  label: string;
-  alertTitle: string;
-  description: string;
-  guidance: string;
+  labelKey: string;
+  alertTitleKey: string;
+  descriptionKey: string;
+  guidanceKey: string;
   severity: AlertSeverity;
   vibrationPattern: number[];
 }
@@ -44,6 +44,7 @@ export interface DetectedAlert {
 export interface QuickPhrase {
   id: string;
   label: string;
+  labelKey?: string;
   spokenText: Record<LanguageCode, string>;
   category: 'emergency' | 'medical' | 'daily';
   urgent?: boolean;
@@ -55,6 +56,7 @@ export interface QuickPhrase {
 export interface LanguageOption {
   code: LanguageCode;
   name: string;
+  nameKey?: string;
   nativeName: string;
   ttsLang: string;
   speechLang: string;

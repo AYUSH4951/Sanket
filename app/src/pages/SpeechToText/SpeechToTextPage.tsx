@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../../components/buttons/ActionButton';
 import { Icon } from '../../components/common/Icon';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -6,6 +7,7 @@ import { AppShell } from '../../components/layout/AppShell';
 import { TopBar } from '../../components/navigation/TopBar';
 import { getLanguageOption } from '../../data/languages';
 import { useApp } from '../../hooks/useApp';
+import { resolveServiceError } from '../../i18n/errorMessage';
 import { queryMediaPermission } from '../../services/permissions/permissionsService';
 import { requestMicrophonePermission } from '../../services/sound/soundAlertService';
 import {
@@ -17,6 +19,7 @@ import type { PermissionStateValue } from '../../types';
 
 export function SpeechToTextPage() {
   const { navigate, settings, isOnline } = useApp();
+  const { t } = useTranslation();
   const sessionRef = useRef<SpeechSessionHandle | null>(null);
 
   const [permission, setPermission] = useState<PermissionStateValue>('unknown');
@@ -27,6 +30,9 @@ export function SpeechToTextPage() {
 
   const supported = isSpeechRecognitionSupported();
   const languageOption = getLanguageOption(settings.language);
+  const languageLabel = languageOption.nameKey
+    ? t(languageOption.nameKey)
+    : languageOption.name;
 
   const stopListeningSession = useCallback(() => {
     if (sessionRef.current) {
@@ -52,9 +58,7 @@ export function SpeechToTextPage() {
     }
 
     if (!supported) {
-      setErrorMsg(
-        'Browser speech recognition is not supported on this device/browser. Try Chrome or Edge.',
-      );
+      setErrorMsg(t('speechToText.unsupportedNotice'));
       return;
     }
 
@@ -62,9 +66,9 @@ export function SpeechToTextPage() {
       await requestMicrophonePermission();
       setPermission('granted');
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Microphone permission error.';
-      setErrorMsg(msg);
+      setErrorMsg(
+        resolveServiceError(t, err, 'speechToText.micPermissionError'),
+      );
       const state = await queryMediaPermission('microphone');
       setPermission(state);
       return;
@@ -88,18 +92,16 @@ export function SpeechToTextPage() {
           }
         },
         onError: (message, code) => {
-          setErrorMsg(message);
+          setErrorMsg(
+            resolveServiceError(t, message, 'speechToText.startFailed'),
+          );
           if (code === 'not-allowed' || code === 'service-not-allowed') {
             setPermission('denied');
           }
         },
       });
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Unable to start speech recognition.',
-      );
+      setErrorMsg(resolveServiceError(t, err, 'speechToText.startFailed'));
     }
   };
 
@@ -115,16 +117,18 @@ export function SpeechToTextPage() {
     <AppShell
       header={
         <TopBar
-          title="Speech to Text"
-          subtitle={`Captions in ${languageOption.name}`}
+          title={t('speechToText.title')}
+          subtitle={t('speechToText.subtitle', {
+            language: languageLabel,
+          })}
           onBack={() => navigate('talk-mode')}
-          backLabel="Back to Talk Mode"
+          backLabel={t('common.backToTalkMode')}
           rightSlot={
             <button
               type="button"
               className="icon-btn icon-btn--compact"
               onClick={() => navigate('settings')}
-              aria-label="Open Settings"
+              aria-label={t('common.openSettings')}
             >
               <Icon name="settings" size={20} />
             </button>
@@ -136,16 +140,18 @@ export function SpeechToTextPage() {
         <StatusBadge
           label={
             !supported
-              ? 'API Unsupported'
+              ? t('speechToText.apiUnsupported')
               : listening
-                ? 'Listening Live'
-                : 'Ready to Listen'
+                ? t('speechToText.listeningLive')
+                : t('speechToText.readyToListen')
           }
           tone={!supported ? 'danger' : listening ? 'success' : 'neutral'}
           live={listening}
         />
         <StatusBadge
-          label={`Mic: ${permission}`}
+          label={t('common.micStatus', {
+            state: t(`permissions.${permission}`),
+          })}
           tone={
             permission === 'granted'
               ? 'success'
@@ -155,24 +161,24 @@ export function SpeechToTextPage() {
           }
         />
         <StatusBadge
-          label={isOnline ? 'Online Only (Web Speech)' : 'Offline (STT Paused)'}
+          label={
+            isOnline
+              ? t('speechToText.onlineOnly')
+              : t('speechToText.offlinePaused')
+          }
           tone={isOnline ? 'neutral' : 'warning'}
         />
       </div>
 
       {!supported && (
         <div className="feedback-note feedback-note--danger" role="alert">
-          Live speech recognition uses the Web Speech API, which is not
-          available in this browser. Please use Google Chrome or Microsoft Edge
-          on Android or Desktop.
+          {t('speechToText.unsupportedNotice')}
         </div>
       )}
 
       {supported && !isOnline && (
         <div className="feedback-note feedback-note--warning" role="status">
-          You are offline. Most browsers require an internet connection for
-          Speech-to-Text unless an on-device language pack is installed. Use
-          Quick Phrases anytime offline.
+          {t('speechToText.offlineNotice')}
         </div>
       )}
 
@@ -182,9 +188,13 @@ export function SpeechToTextPage() {
         </div>
       )}
 
+      <div className="feedback-note feedback-note--info" role="note">
+        {t('speechToText.languageFollowNote', { language: languageLabel })}
+      </div>
+
       <section
         className="caption-stage"
-        aria-label="Live captions"
+        aria-label={t('speechToText.captionsAria')}
         aria-live="polite"
       >
         {hasText ? (
@@ -198,8 +208,7 @@ export function SpeechToTextPage() {
           </p>
         ) : (
           <p className="caption-stage__empty">
-            Tap &ldquo;Start Listening&rdquo; below and hold your phone near the
-            speaker. Spoken words will appear here in large text.
+            {t('speechToText.emptyHint')}
           </p>
         )}
       </section>
@@ -213,7 +222,11 @@ export function SpeechToTextPage() {
           disabled={!supported}
         >
           <Icon name={listening ? 'mic-off' : 'mic'} size={24} />
-          <span>{listening ? 'Stop Listening' : 'Start Listening'}</span>
+          <span>
+            {listening
+              ? t('speechToText.stopListening')
+              : t('speechToText.startListening')}
+          </span>
         </ActionButton>
 
         <ActionButton
@@ -223,7 +236,7 @@ export function SpeechToTextPage() {
           disabled={!hasText}
         >
           <Icon name="trash" size={20} />
-          <span>Clear Captions</span>
+          <span>{t('speechToText.clearCaptions')}</span>
         </ActionButton>
       </div>
     </AppShell>

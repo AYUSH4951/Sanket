@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg';
   showWordmark?: boolean;
@@ -7,6 +9,7 @@ export function BrandLogo({
   size = 'md',
   showWordmark = true,
 }: BrandLogoProps) {
+  const { t } = useTranslation();
   const iconSize = size === 'lg' ? 88 : size === 'sm' ? 36 : 44;
 
   return (
@@ -63,7 +66,7 @@ export function BrandLogo({
             color: 'var(--color-deep-teal)',
           }}
         >
-          SANKET
+          {t('common.appName')}
         </span>
       )}
     </div>

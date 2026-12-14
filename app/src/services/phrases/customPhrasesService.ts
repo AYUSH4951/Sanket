@@ -107,7 +107,7 @@ export function addCustomPhrase(
 ): { phrases: QuickPhrase[]; created: QuickPhrase } {
   const cleanText = input.text.trim();
   if (!cleanText) {
-    throw new Error('Phrase text cannot be empty.');
+    throw new Error('errors.phrases.emptyText');
   }
 
   const label = input.label?.trim() || derivePhraseLabel(cleanText);

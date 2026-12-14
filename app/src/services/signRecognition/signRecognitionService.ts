@@ -71,7 +71,5 @@ export async function predictSign(
     };
   }
 
-  throw new Error(
-    'ISL recognition model is not connected yet. Use Demo Mode samples to preview sign output.',
-  );
+  throw new Error('errors.sign.modelNotConnected');
 }

@@ -34,27 +34,29 @@ export function formatMediaError(
   err: unknown,
   deviceLabel: 'camera' | 'microphone',
 ): string {
+  const prefix = deviceLabel === 'camera' ? 'camera' : 'mic';
+
   if (typeof window !== 'undefined' && !window.isSecureContext) {
-    return `Access to the ${deviceLabel} requires HTTPS or localhost.`;
+    return `errors.media.${prefix}InsecureContext`;
   }
 
   if (err instanceof DOMException) {
     switch (err.name) {
       case 'NotAllowedError':
       case 'PermissionDeniedError':
-        return `${deviceLabel === 'camera' ? 'Camera' : 'Microphone'} permission was denied. Enable it in your browser site settings and try again.`;
+        return `errors.media.${prefix}Denied`;
       case 'NotFoundError':
       case 'DevicesNotFoundError':
-        return `No ${deviceLabel} was found on this device.`;
+        return `errors.media.${prefix}NotFound`;
       case 'NotReadableError':
       case 'TrackStartError':
-        return `Your ${deviceLabel} is busy in another app. Close other apps using it and retry.`;
+        return `errors.media.${prefix}Busy`;
       case 'OverconstrainedError':
-        return `Requested ${deviceLabel} settings are not supported on this device.`;
+        return `errors.media.${prefix}Overconstrained`;
       case 'SecurityError':
-        return `Browser security settings blocked ${deviceLabel} access.`;
+        return `errors.media.${prefix}Security`;
       default:
-        return err.message || `Unable to access the ${deviceLabel}.`;
+        return err.message || `errors.media.${prefix}Unavailable`;
     }
   }
 
@@ -62,5 +64,5 @@ export function formatMediaError(
     return err.message;
   }
 
-  return `Unable to access the ${deviceLabel}.`;
+  return `errors.media.${prefix}Unavailable`;
 }
