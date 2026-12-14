@@ -11,15 +11,12 @@ public class AlertActionReceiver extends BroadcastReceiver {
         if (context == null || intent == null) {
             return;
         }
+        Context appCtx = context.getApplicationContext();
         String action = intent.getAction();
-        if (SoundMonitorService.ACTION_DISMISS_ALERT.equals(action)) {
-            SoundMonitorService.dismissActiveAlert(context);
-            context.stopService(new Intent(context, SoundMonitorService.class));
-            SoundMonitorState.setMonitoring(false);
-            SoundMonitorState.emitAlertDismissed();
-        } else if (SoundMonitorService.ACTION_STOP.equals(action)) {
-            SoundMonitorService.dismissActiveAlert(context);
-            context.stopService(new Intent(context, SoundMonitorService.class));
+        if (SoundMonitorService.ACTION_DISMISS_ALERT.equals(action)
+                || SoundMonitorService.ACTION_STOP.equals(action)) {
+            SoundMonitorService.dismissActiveAlert(appCtx);
+            appCtx.stopService(new Intent(appCtx, SoundMonitorService.class));
             SoundMonitorState.setMonitoring(false);
             SoundMonitorState.emitAlertDismissed();
         }

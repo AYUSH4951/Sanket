@@ -182,9 +182,12 @@ public class SoundMonitorService extends Service {
     }
 
     public static void dismissActiveAlert(Context context) {
-        AlertVibrationHelper.stop(context);
+        if (context == null) return;
+        Context appCtx = context.getApplicationContext();
+        AlertVibrationHelper.stop(appCtx);
         SoundMonitorState.clearPendingAlert();
-        cancelAlertNotification(context);
+        cancelAlertNotification(appCtx);
+        SoundMonitorState.emitAlertDismissed();
     }
 
     public static void cancelAlertNotification(Context context) {

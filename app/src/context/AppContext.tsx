@@ -155,6 +155,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       confidence: number,
       detectedAt: number,
     ) => {
+      void plugin.consumePendingAlert().catch(() => {});
       updateSettings({ autoMonitorAlerts: false });
       const category = getSoundCategoryConfig(soundId);
       triggerAlert({

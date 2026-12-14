@@ -10,6 +10,9 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public final class AlertVibrationHelper {
 
     public static final long DEFAULT_TIMEOUT_MS = 60_000L;
@@ -17,47 +20,113 @@ public final class AlertVibrationHelper {
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static Runnable pendingAutoStop;
     private static volatile boolean alertVibrating = false;
+    private static VibratorManager cachedManager;
+    private static Vibrator cachedVibrator;
 
     private AlertVibrationHelper() {}
 
-    private static Vibrator getVibrator(Context context) {
-        if (context == null) return null;
+    private static synchronized void ensureVibrator(Context context) {
+        if (context == null) return;
+        Context appCtx = context.getApplicationContext();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            VibratorManager vm = (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
-            return vm != null ? vm.getDefaultVibrator() : null;
+            if (cachedManager == null) {
+                cachedManager = (VibratorManager) appCtx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            }
+            if (cachedVibrator == null && cachedManager != null) {
+                cachedVibrator = cachedManager.getDefaultVibrator();
+            }
+        } else if (cachedVibrator == null) {
+            cachedVibrator = (Vibrator) appCtx.getSystemService(Context.VIBRATOR_SERVICE);
         }
-        return (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
     }
 
-    private static long[] toAndroidWaveform(long[] jsPattern, boolean addTailPauseForRepeat) {
-        if (jsPattern == null || jsPattern.length == 0) {
-            return new long[] { 0L, 500L, 250L };
+    /**
+     * Unrolls a JS [on, off, on, ...] vibration pattern into a FINITE Android waveform
+     * totaling up to `timeoutMs` (using repeat = -1 so hardware stops automatically even
+     * if CPU sleeps during Doze).
+     */
+    private static long[] buildFiniteWaveform(long[] jsPattern, long timeoutMs) {
+        long[] base = (jsPattern == null || jsPattern.length == 0)
+                ? new long[] { 400L, 250L }
+                : jsPattern;
+
+        List<Long> cycle = new ArrayList<>(base.length + 1);
+        long cycleDuration = 0L;
+        for (int i = 0; i < base.length; i++) {
+            long d = Math.max(40L, base[i]);
+            cycle.add(d);
+            cycleDuration += d;
         }
-        boolean needsTail = addTailPauseForRepeat && (jsPattern.length % 2 == 1);
-        long[] timings = new long[1 + jsPattern.length + (needsTail ? 1 : 0)];
+        // If base ended on an ON phase (odd length), append a clean OFF pause between cycles
+        if (base.length % 2 == 1) {
+            long pause = 300L;
+            cycle.add(pause);
+            cycleDuration += pause;
+        }
+
+        List<Long> timings = new ArrayList<>();
+        timings.add(0L); // start immediately (index 0 = initial wait)
+
+        long target = timeoutMs > 0L ? timeoutMs : DEFAULT_TIMEOUT_MS;
+        long elapsed = 0L;
+        while (elapsed < target && timings.size() < 400) {
+            for (long seg : cycle) {
+                if (elapsed >= target) break;
+                timings.add(seg);
+                elapsed += seg;
+            }
+        }
+
+        long[] out = new long[timings.size()];
+        for (int i = 0; i < timings.size(); i++) {
+            out[i] = timings.get(i);
+        }
+        return out;
+    }
+
+    private static long[] buildSingleWaveform(long[] jsPattern) {
+        long[] base = (jsPattern == null || jsPattern.length == 0)
+                ? new long[] { 350L, 150L, 350L }
+                : jsPattern;
+        long[] timings = new long[1 + base.length];
         timings[0] = 0L;
-        for (int i = 0; i < jsPattern.length; i++) {
-            timings[i + 1] = Math.max(40L, jsPattern[i]);
-        }
-        if (needsTail) {
-            timings[timings.length - 1] = 280L;
+        for (int i = 0; i < base.length; i++) {
+            timings[i + 1] = Math.max(40L, base[i]);
         }
         return timings;
     }
 
     @SuppressWarnings("deprecation")
-    private static void vibrateEffect(Vibrator vibrator, VibrationEffect effect) {
+    private static void vibrateEffect(Context context, VibrationEffect effect) {
+        ensureVibrator(context);
+        if (cachedVibrator == null || !cachedVibrator.hasVibrator()) return;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             VibrationAttributes attrs = new VibrationAttributes.Builder()
                     .setUsage(VibrationAttributes.USAGE_ALARM)
                     .build();
-            vibrator.vibrate(effect, attrs);
+            cachedVibrator.vibrate(effect, attrs);
         } else {
             AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build();
-            vibrator.vibrate(effect, attrs);
+            cachedVibrator.vibrate(effect, attrs);
+        }
+    }
+
+    private static synchronized void cancelHardwareInternal(Context context) {
+        ensureVibrator(context);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && cachedManager != null) {
+            try {
+                cachedManager.cancel();
+            } catch (Exception ignored) {
+            }
+        }
+        if (cachedVibrator != null) {
+            try {
+                cachedVibrator.cancel();
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -66,8 +135,10 @@ public final class AlertVibrationHelper {
     }
 
     public static synchronized boolean startRepeating(Context context, long[] jsPattern, long timeoutMs) {
-        Vibrator vibrator = getVibrator(context);
-        if (vibrator == null || !vibrator.hasVibrator()) {
+        if (context == null) return false;
+        final Context appCtx = context.getApplicationContext();
+        ensureVibrator(appCtx);
+        if (cachedVibrator == null || !cachedVibrator.hasVibrator()) {
             return false;
         }
 
@@ -76,31 +147,32 @@ public final class AlertVibrationHelper {
             pendingAutoStop = null;
         }
 
-        vibrator.cancel();
+        cancelHardwareInternal(appCtx);
 
-        long[] timings = toAndroidWaveform(jsPattern, true);
-        VibrationEffect effect = VibrationEffect.createWaveform(timings, 0);
-        vibrateEffect(vibrator, effect);
+        long clampedTimeout = timeoutMs > 0L ? timeoutMs : DEFAULT_TIMEOUT_MS;
+        long[] timings = buildFiniteWaveform(jsPattern, clampedTimeout);
+        VibrationEffect effect = VibrationEffect.createWaveform(timings, -1); // FINITE: guaranteed OS stop
+        MAIN_HANDLER.post(() -> vibrateEffect(appCtx, effect));
         alertVibrating = true;
 
-        final Context appCtx = context.getApplicationContext();
-        long clampedTimeout = timeoutMs > 0L ? timeoutMs : DEFAULT_TIMEOUT_MS;
-        pendingAutoStop = () -> stop(appCtx);
-        MAIN_HANDLER.postDelayed(pendingAutoStop, clampedTimeout);
+        pendingAutoStop = () -> SoundMonitorService.dismissActiveAlert(appCtx);
+        MAIN_HANDLER.postDelayed(pendingAutoStop, clampedTimeout + 250L);
         return true;
     }
 
     public static synchronized boolean vibrateOnce(Context context, long[] jsPattern) {
-        Vibrator vibrator = getVibrator(context);
-        if (vibrator == null || !vibrator.hasVibrator()) {
+        if (context == null) return false;
+        final Context appCtx = context.getApplicationContext();
+        ensureVibrator(appCtx);
+        if (cachedVibrator == null || !cachedVibrator.hasVibrator()) {
             return false;
         }
         if (alertVibrating) {
             return true;
         }
-        long[] timings = toAndroidWaveform(jsPattern, false);
+        long[] timings = buildSingleWaveform(jsPattern);
         VibrationEffect effect = VibrationEffect.createWaveform(timings, -1);
-        vibrateEffect(vibrator, effect);
+        MAIN_HANDLER.post(() -> vibrateEffect(appCtx, effect));
         return true;
     }
 
@@ -110,9 +182,9 @@ public final class AlertVibrationHelper {
             pendingAutoStop = null;
         }
         alertVibrating = false;
-        Vibrator vibrator = getVibrator(context);
-        if (vibrator != null) {
-            vibrator.cancel();
-        }
+        if (context == null) return;
+        final Context appCtx = context.getApplicationContext();
+        cancelHardwareInternal(appCtx);
+        MAIN_HANDLER.post(() -> cancelHardwareInternal(appCtx));
     }
 }

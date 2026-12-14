@@ -30,12 +30,17 @@ export function AlertDetectedPage() {
     const timeoutMs = category.vibrationTimeoutMs ?? ALERT_VIBRATION_TIMEOUT_MS;
     const endAt = activeAlert.detectedAt + timeoutMs;
 
+    let tick = 0;
     const syncCountdown = () => {
       const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
       setRemainingSec(left);
+      if (left === 0) {
+        if (tick) window.clearInterval(tick);
+        stopVibration();
+      }
     };
     syncCountdown();
-    const tick = window.setInterval(syncCountdown, 1000);
+    tick = window.setInterval(syncCountdown, 1000);
 
     const startFeedback = async () => {
       if (!settings.vibrationAlerts || !isVibrationSupported()) {
