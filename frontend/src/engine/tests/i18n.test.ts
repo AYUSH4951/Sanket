@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import en from '../../i18n/en.json';
 import hi from '../../i18n/hi.json';
 import { mapSettingsLanguage } from '../../i18n/index.ts';
+import { translateSignWord } from '../../i18n/signWords.ts';
 
 function collectKeysAndCheckValues(
   obj: Record<string, unknown>,
@@ -41,5 +42,14 @@ describe('i18n resources', () => {
     expect(mapSettingsLanguage('hi-IN')).toBe('hi');
     expect(mapSettingsLanguage('en-IN')).toBe('en');
     expect(mapSettingsLanguage('en-US')).toBe('en');
+  });
+
+  it('translates known ASL/ISL sign words to Hindi and falls back for unknown labels', () => {
+    expect(translateSignWord('Hello', 'hi-IN')).toBe('नमस्ते');
+    expect(translateSignWord('callonphone', 'hi-IN')).toBe('फ़ोन पर बात');
+    expect(translateSignWord('Hello', 'en-IN')).toBe('Hello');
+    expect(translateSignWord('unmapped-sign-label', 'hi-IN')).toBe(
+      'unmapped-sign-label',
+    );
   });
 });
