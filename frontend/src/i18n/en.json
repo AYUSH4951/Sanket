@@ -308,5 +308,47 @@
     "vocabMass": "vocab_mass: {{mass}} ({{percent}}%)",
     "rawTop5": "Raw Top-5 (all 250):",
     "restrictedTop3": "Restricted Top-3 (demo vocab):"
+  },
+  "errors": {
+    "media": {
+      "cameraInsecureContext": "Access to the camera requires HTTPS or localhost.",
+      "micInsecureContext": "Access to the microphone requires HTTPS or localhost.",
+      "cameraDenied": "Camera permission was denied. Enable it in your browser site settings and try again.",
+      "micDenied": "Microphone permission was denied. Enable it in your browser site settings and try again.",
+      "cameraNotFound": "No camera was found on this device.",
+      "micNotFound": "No microphone was found on this device.",
+      "cameraBusy": "Your camera is busy in another app. Close other apps using it and retry.",
+      "micBusy": "Your microphone is busy in another app. Close other apps using it and retry.",
+      "cameraOverconstrained": "Requested camera settings are not supported on this device.",
+      "micOverconstrained": "Requested microphone settings are not supported on this device.",
+      "cameraSecurity": "Browser security settings blocked camera access.",
+      "micSecurity": "Browser security settings blocked microphone access.",
+      "cameraUnavailable": "Unable to access the camera.",
+      "micUnavailable": "Unable to access the microphone.",
+      "cameraUnsupported": "Camera access is not supported in this browser.",
+      "micUnsupported": "Microphone access is not supported in this browser.",
+      "webAudioUnsupported": "Web Audio API is not supported in this browser."
+    },
+    "speech": {
+      "network": "Speech recognition needs internet.",
+      "permissionDenied": "Microphone permission was denied or blocked by browser settings.",
+      "audioCapture": "No microphone found or it is in use.",
+      "generic": "Speech recognition encountered an issue. Please try again.",
+      "unsupported": "Speech-to-Text is not supported in this browser. Try Chrome or Edge on Android or Desktop.",
+      "restartLoop": "Speech recognition ended repeatedly. Tap Start Listening to try again."
+    },
+    "tts": {
+      "unsupported": "Text-to-speech is not supported in this browser.",
+      "playFailed": "Unable to play speech output on this device.",
+      "startFailed": "Unable to start speech synthesis.",
+      "hindiVoiceFallback": "No Hindi voice is installed on this device — speech uses English."
+    },
+    "sign": {
+      "modelNotConnected": "ISL recognition model is not connected yet. Use Demo Mode samples to preview sign output.",
+      "serverUnreachable": "Sign server is not reachable. Start backend/server.py or use Demo Mode samples below."
+    },
+    "phrases": {
+      "emptyText": "Phrase text cannot be empty."
+    }
   }
 }

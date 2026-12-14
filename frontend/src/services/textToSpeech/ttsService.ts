@@ -5,10 +5,23 @@ export interface SpeakOptions {
   onStart?: () => void;
   onEnd?: () => void;
   onError?: (reason: string) => void;
+  onVoiceFallback?: (fallbackLang: string) => void;
 }
 
 export function isTtsSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
+}
+
+export function hasVoiceForLang(lang: string): boolean | null {
+  if (!isTtsSupported()) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (voices.length === 0) return null;
+  const normalized = lang.toLowerCase();
+  const base = normalized.split('-')[0];
+  return voices.some((v) => {
+    const vLang = v.lang.toLowerCase();
+    return vLang === normalized || vLang.startsWith(base);
+  });
 }
 
 export function stopSpeaking(): void {
@@ -23,15 +36,21 @@ export function stopSpeaking(): void {
 function selectVoiceForLang(
   voices: SpeechSynthesisVoice[],
   lang: string,
-): SpeechSynthesisVoice | null {
-  if (voices.length === 0) return null;
+): { voice: SpeechSynthesisVoice | null; usedFallback: boolean } {
+  if (voices.length === 0) return { voice: null, usedFallback: false };
   const normalized = lang.toLowerCase();
   const exact = voices.find((v) => v.lang.toLowerCase() === normalized);
-  if (exact) return exact;
+  if (exact) return { voice: exact, usedFallback: false };
 
   const base = normalized.split('-')[0];
   const partial = voices.find((v) => v.lang.toLowerCase().startsWith(base));
-  return partial ?? voices[0];
+  if (partial) return { voice: partial, usedFallback: false };
+
+  const englishFallback =
+    voices.find((v) => v.lang.toLowerCase() === 'en-in') ??
+    voices.find((v) => v.lang.toLowerCase().startsWith('en')) ??
+    voices[0];
+  return { voice: englishFallback, usedFallback: true };
 }
 
 export function speakText(text: string, options: SpeakOptions = {}): boolean {
@@ -39,7 +58,7 @@ export function speakText(text: string, options: SpeakOptions = {}): boolean {
   if (!trimmed) return false;
 
   if (!isTtsSupported()) {
-    options.onError?.('Text-to-speech is not supported in this browser.');
+    options.onError?.('errors.tts.unsupported');
     return false;
   }
 
@@ -52,9 +71,19 @@ export function speakText(text: string, options: SpeakOptions = {}): boolean {
     utterance.pitch = options.pitch ?? 1;
 
     const voices = window.speechSynthesis.getVoices();
-    const matchedVoice = selectVoiceForLang(voices, targetLang);
+    const { voice: matchedVoice, usedFallback } = selectVoiceForLang(
+      voices,
+      targetLang,
+    );
     if (matchedVoice) {
       utterance.voice = matchedVoice;
+      if (usedFallback) {
+        utterance.lang = matchedVoice.lang || 'en-IN';
+      }
+    }
+
+    if (usedFallback && targetLang.toLowerCase().startsWith('hi')) {
+      options.onVoiceFallback?.(utterance.lang);
     }
 
     utterance.onstart = () => {
@@ -64,13 +93,13 @@ export function speakText(text: string, options: SpeakOptions = {}): boolean {
       options.onEnd?.();
     };
     utterance.onerror = () => {
-      options.onError?.('Unable to play speech output on this device.');
+      options.onError?.('errors.tts.playFailed');
     };
 
     window.speechSynthesis.speak(utterance);
     return true;
   } catch {
-    options.onError?.('Unable to start speech synthesis.');
+    options.onError?.('errors.tts.startFailed');
     return false;
   }
 }
