@@ -20,9 +20,13 @@ import {
   GLASS_BREAK_VIBRATION_PATTERN,
   requestAlertNotificationPermission,
   sendBrowserAlertNotification,
+  stopVibration,
   triggerVibration,
 } from '../../services/notifications/alertFeedbackService';
-import { isNativeAndroidAlertSupported } from '../../services/notifications/sanketAlertBridge';
+import {
+  getSanketAlertPlugin,
+  isNativeAndroidAlertSupported,
+} from '../../services/notifications/sanketAlertBridge';
 import { queryMediaPermission } from '../../services/permissions/permissionsService';
 import {
   attachNativeAudioListeners,
@@ -54,6 +58,7 @@ export function AlertModePage() {
   const [permission, setPermission] = useState<PermissionStateValue>('unknown');
   const [monitoring, setMonitoring] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [alertVibrating, setAlertVibrating] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [otherNotice, setOtherNotice] = useState<string | null>(null);
@@ -126,6 +131,12 @@ export function AlertModePage() {
           void attachNativeAudioListeners();
         }
       });
+      const alertPlugin = getSanketAlertPlugin();
+      if (alertPlugin) {
+        void alertPlugin.isAlertVibrating().then((s) => {
+          setAlertVibrating(Boolean(s?.vibrating));
+        }).catch(() => {});
+      }
     } else {
       void queryMediaPermission('microphone').then(setPermission);
     }
@@ -355,6 +366,21 @@ export function AlertModePage() {
             }}
           />
         </div>
+
+        {alertVibrating && (
+          <ActionButton
+            variant="danger"
+            fullWidth
+            large
+            onClick={() => {
+              stopVibration();
+              setAlertVibrating(false);
+            }}
+          >
+            <Icon name="warning" size={22} />
+            <span>{t('alertDetected.dismissAlert')}</span>
+          </ActionButton>
+        )}
 
         <ActionButton
           variant={monitoring ? 'danger' : 'primary'}

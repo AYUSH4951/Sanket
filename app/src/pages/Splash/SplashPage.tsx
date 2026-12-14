@@ -6,15 +6,19 @@ import { AppShell } from '../../components/layout/AppShell';
 import { useApp } from '../../hooks/useApp';
 
 export function SplashPage() {
-  const { navigate } = useApp();
+  const { navigate, activeAlert } = useApp();
   const { t } = useTranslation();
 
   useEffect(() => {
+    if (activeAlert) {
+      navigate('alert-detected', { replace: true });
+      return;
+    }
     const timer = window.setTimeout(() => {
       navigate('home', { replace: true });
     }, 1500);
     return () => window.clearTimeout(timer);
-  }, [navigate]);
+  }, [activeAlert, navigate]);
 
   return (
     <AppShell hideOfflineBanner>

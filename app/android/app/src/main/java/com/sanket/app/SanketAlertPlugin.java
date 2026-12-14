@@ -38,10 +38,24 @@ public class SanketAlertPlugin extends Plugin implements SoundMonitorState.Liste
     @Override
     public void load() {
         SoundMonitorState.addListener(this);
+        SoundMonitorState.setAppInForeground(true);
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        SoundMonitorState.setAppInForeground(true);
+    }
+
+    @Override
+    protected void handleOnPause() {
+        SoundMonitorState.setAppInForeground(false);
+        super.handleOnPause();
     }
 
     @Override
     protected void handleOnDestroy() {
+        SoundMonitorState.setAppInForeground(false);
         SoundMonitorState.removeListener(this);
         super.handleOnDestroy();
     }
@@ -253,6 +267,11 @@ public class SanketAlertPlugin extends Plugin implements SoundMonitorState.Liste
         data.put("confidence", confidence);
         data.put("timestamp", timestamp);
         notifyListeners("alertDetected", data);
+    }
+
+    @Override
+    public void onAlertDismissed() {
+        notifyListeners("alertDismissed", new JSObject());
     }
 
     @Override

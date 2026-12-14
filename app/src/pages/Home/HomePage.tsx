@@ -29,6 +29,7 @@ export function HomePage() {
     >
       <section className="home-welcome" aria-label={t('home.welcomeAria')}>
         <h1 className="home-welcome__title">{t('home.title')}</h1>
+        <p className="home-welcome__subtitle">{t('home.subtitle')}</p>
         {!isOnline && (
           <div className="home-status-row">
             <StatusBadge label={t('home.offlineReady')} tone="warning" />

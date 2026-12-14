@@ -186,8 +186,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     void syncPendingAlert();
 
-    let handlePromise = plugin.addListener('alertDetected', (ev) => {
+    const handlePromise = plugin.addListener('alertDetected', (ev) => {
       presentNativeAlert(ev.soundId, ev.confidence, ev.timestamp);
+    });
+
+    const dismissHandlePromise = plugin.addListener('alertDismissed', () => {
+      setActiveAlert(null);
+      setScreen((prev) => (prev === 'alert-detected' ? 'alert-mode' : prev));
     });
 
     const onVisibilityChange = () => {
@@ -200,6 +205,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       void handlePromise.then((h) => h.remove()).catch(() => {});
+      void dismissHandlePromise.then((h) => h.remove()).catch(() => {});
     };
   }, [triggerAlert, updateSettings]);
 

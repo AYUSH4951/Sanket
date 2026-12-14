@@ -41,6 +41,10 @@ export interface SanketAlertPlugin {
     }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
   addListener(
+    eventName: 'alertDismissed',
+    listenerFunc: () => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
     eventName: 'glassBreakDetected',
     listenerFunc: (event: {
       soundId: 'glass-break';

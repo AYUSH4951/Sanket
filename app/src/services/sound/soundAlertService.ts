@@ -33,7 +33,6 @@ let monitoringListeners = new Set<(monitoring: boolean) => void>();
 let monitoringErrorListeners = new Set<(message: string) => void>();
 
 let nativeCleanupHandles: Array<{ remove: () => Promise<void> }> = [];
-let nativeOnDetect: SoundDetectionCallback | null = null;
 
 export function registerSoundClassifier(
   classifier: SoundClassifierHook | null,
@@ -162,45 +161,30 @@ async function clearNativeListeners(): Promise<void> {
   await Promise.all(handles.map((h) => h.remove().catch(() => {})));
 }
 
-export async function attachNativeAudioListeners(
-  onDetect?: SoundDetectionCallback,
-): Promise<void> {
-  if (onDetect) {
-    nativeOnDetect = onDetect;
-  }
+export async function attachNativeAudioListeners(): Promise<void> {
   const plugin = getSanketAlertPlugin();
   if (!plugin || nativeCleanupHandles.length > 0) return;
 
   const h1 = await plugin.addListener('audioLevel', (ev) => {
     notifyAudioLevel(typeof ev.level === 'number' ? ev.level : 0);
   });
-  const h2 = await plugin.addListener('alertDetected', (ev) => {
-    if (nativeOnDetect) {
-      nativeOnDetect({
-        soundId: ev.soundId,
-        confidence: ev.confidence,
-        timestamp: ev.timestamp,
-        source: 'model',
-      });
-    }
-  });
-  const h3 = await plugin.addListener('glassBreakDetected', (ev) => {
+  const h2 = await plugin.addListener('glassBreakDetected', (ev) => {
     notifyOtherSound({ kind: 'glass-break', confidence: ev.confidence });
   });
-  const h4 = await plugin.addListener('monitoringChanged', (ev) => {
+  const h3 = await plugin.addListener('monitoringChanged', (ev) => {
     const active = Boolean(ev.monitoring);
     notifyMonitoringState(active);
     if (!active) {
       notifyAudioLevel(0);
     }
   });
-  const h5 = await plugin.addListener('monitoringError', (ev) => {
+  const h4 = await plugin.addListener('monitoringError', (ev) => {
     if (ev?.message) {
       notifyMonitoringError(ev.message);
     }
   });
 
-  nativeCleanupHandles = [h1, h2, h3, h4, h5];
+  nativeCleanupHandles = [h1, h2, h3, h4];
 }
 
 /**
@@ -215,7 +199,7 @@ export async function startListening(
 ): Promise<void> {
   const plugin = getSanketAlertPlugin();
   if (plugin) {
-    await attachNativeAudioListeners(onDetect);
+    await attachNativeAudioListeners();
     await plugin.startMonitoring({
       enabledSounds: [...selectedSounds],
       notifTitle: options.notifTitle,
@@ -314,9 +298,9 @@ export function stopListening(
   const stopBg = options.stopBackground ?? true;
   const plugin = getSanketAlertPlugin();
   if (plugin && stopBg) {
-    nativeOnDetect = null;
     void clearNativeListeners();
     void plugin.stopMonitoring().catch(() => {});
+    void plugin.stopVibration().catch(() => {});
     notifyMonitoringState(false);
     notifyAudioLevel(0);
   }

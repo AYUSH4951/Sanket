@@ -10,6 +10,7 @@ public final class SoundMonitorState {
     public interface Listener {
         void onAudioLevel(float level);
         void onAlertDetected(String soundId, double confidence, long timestamp);
+        void onAlertDismissed();
         void onGlassBreakDetected(double confidence, long timestamp);
         void onMonitoringChanged(boolean monitoring);
         void onMonitoringError(String message);
@@ -28,6 +29,7 @@ public final class SoundMonitorState {
     }
 
     private static volatile boolean monitoring = false;
+    private static volatile boolean appInForeground = false;
     private static final Set<String> ENABLED_SOUNDS = new HashSet<>();
     private static volatile AlertRecord pendingAlert = null;
     private static final CopyOnWriteArraySet<Listener> LISTENERS = new CopyOnWriteArraySet<>();
@@ -42,6 +44,14 @@ public final class SoundMonitorState {
 
     public static void removeListener(Listener listener) {
         LISTENERS.remove(listener);
+    }
+
+    public static void setAppInForeground(boolean foreground) {
+        appInForeground = foreground;
+    }
+
+    public static boolean isAppInForeground() {
+        return appInForeground;
     }
 
     public static synchronized void setEnabledSounds(Set<String> sounds) {
@@ -82,6 +92,12 @@ public final class SoundMonitorState {
         pendingAlert = new AlertRecord(soundId, confidence, timestamp);
         for (Listener l : LISTENERS) {
             l.onAlertDetected(soundId, confidence, timestamp);
+        }
+    }
+
+    public static void emitAlertDismissed() {
+        for (Listener l : LISTENERS) {
+            l.onAlertDismissed();
         }
     }
 

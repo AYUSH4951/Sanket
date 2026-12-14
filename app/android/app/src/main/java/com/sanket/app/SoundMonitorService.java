@@ -130,14 +130,8 @@ public class SoundMonitorService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : ACTION_START;
 
-        if (ACTION_DISMISS_ALERT.equals(action)) {
+        if (ACTION_DISMISS_ALERT.equals(action) || ACTION_STOP.equals(action)) {
             dismissActiveAlert(this);
-            stopAudioLoop();
-            stopSelf();
-            return START_NOT_STICKY;
-        }
-
-        if (ACTION_STOP.equals(action)) {
             stopAudioLoop();
             stopSelf();
             return START_NOT_STICKY;
@@ -594,14 +588,14 @@ public class SoundMonitorService extends Service {
 
     private Notification buildMonitoringNotification(String title, String body, String stopLabel) {
         Intent openIntent = new Intent(this, MainActivity.class);
-        openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent openPi = PendingIntent.getActivity(
                 this, 10, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        Intent stopIntent = new Intent(this, SoundMonitorService.class);
+        Intent stopIntent = new Intent(this, AlertActionReceiver.class);
         stopIntent.setAction(ACTION_STOP);
-        PendingIntent stopPi = PendingIntent.getService(
+        PendingIntent stopPi = PendingIntent.getBroadcast(
                 this, 11, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
@@ -622,21 +616,21 @@ public class SoundMonitorService extends Service {
         if (nm == null) return;
 
         Intent openIntent = new Intent(this, MainActivity.class);
-        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent openPi = PendingIntent.getActivity(
                 this, 20, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        Intent dismissIntent = new Intent(this, SoundMonitorService.class);
+        Intent dismissIntent = new Intent(this, AlertActionReceiver.class);
         dismissIntent.setAction(ACTION_DISMISS_ALERT);
-        PendingIntent dismissPi = PendingIntent.getService(
+        PendingIntent dismissPi = PendingIntent.getBroadcast(
                 this, 21, dismissIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
         String title = getAlertTitle(soundId);
         String body = String.format("Confidence %d%% — Tap Dismiss to stop vibration (auto-stops in 60s).", Math.round(confidence * 100));
 
-        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ALERT)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ALERT)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
@@ -647,12 +641,15 @@ public class SoundMonitorService extends Service {
                 .setAutoCancel(false)
                 .setTimeoutAfter(AlertVibrationHelper.DEFAULT_TIMEOUT_MS)
                 .setContentIntent(openPi)
-                .setFullScreenIntent(openPi, true)
                 .setDeleteIntent(dismissPi)
-                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Dismiss", dismissPi)
-                .build();
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Dismiss", dismissPi);
 
-        nm.notify(ALERT_NOTIFICATION_ID, notification);
+        // Only pop full-screen intent when user is NOT already in the app
+        if (!SoundMonitorState.isAppInForeground()) {
+            builder.setFullScreenIntent(openPi, true);
+        }
+
+        nm.notify(ALERT_NOTIFICATION_ID, builder.build());
     }
 
     private void postGlassBreakNotification() {
@@ -660,7 +657,7 @@ public class SoundMonitorService extends Service {
         if (nm == null) return;
 
         Intent openIntent = new Intent(this, MainActivity.class);
-        openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent openPi = PendingIntent.getActivity(
                 this, 30, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
