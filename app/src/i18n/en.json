@@ -279,8 +279,14 @@
     "demoBodySuffix": "Preview any alert screen below:",
     "testSound": "Test {{label}}",
     "otherSoundCategoryOff": "{{label}} heard (alert off)",
+    "otherSoundGlassBreak": "Glass or plate breaking detected nearby!",
     "otherSoundHighPitch": "High-pitched sound detected nearby",
-    "otherSoundLoud": "Loud sound detected nearby"
+    "otherSoundLoud": "Loud sound detected nearby",
+    "backgroundActiveTitle": "Background protection ready.",
+    "backgroundActiveBody": "Once started, Sanket keeps listening with the screen off or while you use other apps, and vibrates continuously for up to 1 minute until dismissed.",
+    "backgroundNotifTitle": "Sanket Alert Mode Active",
+    "backgroundNotifBody": "Listening offline for Fire Alarm, Baby Cry, Doorbell, Horn & Glass Breaking.",
+    "backgroundStopAction": "Stop"
   },
   "alertDetected": {
     "emergencyAlert": "EMERGENCY ALERT",

@@ -21,7 +21,7 @@ const ANALYSER_POLL_MS = 100;
  * `services/sound/soundAlertService.ts`.
  *
  * @param {object} [deps]
- * @param {() => { init: () => Promise<void>, classify: (chunk: Float32Array) => Promise<any>, dispose: () => void }} [deps.classifierFactory]
+ * @param {() => { init: () => Promise<void>, classify: (chunk: Float32Array) => Promise<any>, classifyFrame?: (chunk: Float32Array) => Promise<any>, dispose: () => void }} [deps.classifierFactory]
  * @param {(opts?: { selectedSounds?: string[] }) => { push: (c: any) => any, reset: () => void }} [deps.stabilizerFactory]
  * @param {typeof connectAudioChunker} [deps.connectChunker]
  * @param {(notice: any) => void} [deps.onOtherSound]
@@ -77,8 +77,24 @@ export function createSoundClassifier({
         if (stopped || isClassifying) return;
         isClassifying = true;
         try {
-          const candidate = await model.classify(chunk);
-          if (stopped || !candidate) return;
+          let candidate = null;
+          let glassBreak = null;
+          if (typeof model.classifyFrame === 'function') {
+            const out = await model.classifyFrame(chunk);
+            candidate = out?.category ?? null;
+            glassBreak = out?.glassBreak ?? null;
+          } else {
+            candidate = await model.classify(chunk);
+          }
+
+          if (stopped) return;
+
+          if (glassBreak && onOtherSound) {
+            const glassNotice = otherTracker.tryGlassBreak(glassBreak.confidence);
+            if (glassNotice) {
+              onOtherSound(glassNotice);
+            }
+          }
 
           const event = stabilizer.push(candidate);
           if (!event) return;

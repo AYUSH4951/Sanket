@@ -18,18 +18,23 @@ import i18n from '../../i18n';
 import { resolveServiceError } from '../../i18n/errorMessage';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import {
+  GLASS_BREAK_VIBRATION_PATTERN,
   requestAlertNotificationPermission,
   sendBrowserAlertNotification,
   triggerVibration,
 } from '../../services/notifications/alertFeedbackService';
+import { isNativeAndroidAlertSupported } from '../../services/notifications/sanketAlertBridge';
 import { queryMediaPermission } from '../../services/permissions/permissionsService';
 import {
+  attachNativeAudioListeners,
+  isBackgroundMonitoringActive,
   isMicrophoneSupported,
   isSoundModelConnected,
   requestMicrophonePermission,
   startListening,
   stopListening,
   subscribeAudioLevel,
+  subscribeMonitoringState,
   triggerDemoSoundDetection,
 } from '../../services/sound/soundAlertService';
 import type {
@@ -74,8 +79,9 @@ export function AlertModePage() {
   }, [monitoring]);
 
   const micSupported = isMicrophoneSupported();
+  const nativeBackground = isNativeAndroidAlertSupported();
   const { supported: wakeLockSupported, isLocked: wakeLockActive } =
-    useWakeLock(monitoring);
+    useWakeLock(monitoring && !nativeBackground);
 
   const selectedSounds = useMemo(
     () =>
@@ -87,6 +93,7 @@ export function AlertModePage() {
 
   const handleDetection = useCallback(
     (event: SoundDetectionEvent) => {
+      updateSettings({ autoMonitorAlerts: false });
       stopListening();
       setMonitoring(false);
       setOtherNotice(null);
@@ -107,7 +114,7 @@ export function AlertModePage() {
         guidance: i18n.t(category.guidanceKey),
       });
     },
-    [triggerAlert],
+    [triggerAlert, updateSettings],
   );
 
   useEffect(() => {
@@ -117,6 +124,17 @@ export function AlertModePage() {
       }
     });
     void queryMediaPermission('microphone').then(setPermission);
+    if (nativeBackground) {
+      void isBackgroundMonitoringActive().then((active) => {
+        setMonitoring(active);
+        if (active) {
+          void attachNativeAudioListeners();
+        }
+      });
+    }
+    const unsubscribeMonitoring = subscribeMonitoringState((active) => {
+      setMonitoring(active);
+    });
     const smoother = meterSmootherRef.current;
     const unsubscribeLevel = subscribeAudioLevel((raw) => {
       const next = smoother.push(raw);
@@ -129,26 +147,26 @@ export function AlertModePage() {
     });
     const unsubscribeOther = subscribeOtherSound((notice) => {
       if (!monitoringRef.current) return;
+      if (notice.kind === 'unknown') {
+        return;
+      }
+
       let text: string;
-      if (notice.kind === 'category-off') {
+      if (notice.kind === 'glass-break') {
+        text = i18n.t('alertMode.otherSoundGlassBreak');
+        if (vibrationEnabledRef.current) {
+          triggerVibration(GLASS_BREAK_VIBRATION_PATTERN);
+        }
+      } else {
         const category = SOUND_CATEGORIES.find(
           (item) => item.id === notice.soundId,
         );
         text = i18n.t('alertMode.otherSoundCategoryOff', {
           label: category ? i18n.t(category.labelKey) : notice.label,
         });
-      } else {
-        text = i18n.t(
-          notice.brightness === 'high'
-            ? 'alertMode.otherSoundHighPitch'
-            : 'alertMode.otherSoundLoud',
-        );
       }
 
       setOtherNotice(text);
-      if (vibrationEnabledRef.current) {
-        triggerVibration([200]);
-      }
       if (noticeTimerRef.current !== null) {
         window.clearTimeout(noticeTimerRef.current);
       }
@@ -159,14 +177,15 @@ export function AlertModePage() {
     });
 
     return () => {
+      unsubscribeMonitoring();
       unsubscribeLevel();
       unsubscribeOther();
       if (noticeTimerRef.current !== null) {
         window.clearTimeout(noticeTimerRef.current);
       }
-      stopListening();
+      stopListening({ stopBackground: false });
     };
-  }, []);
+  }, [nativeBackground]);
 
   useEffect(() => {
     const tryAutoResume = async () => {
@@ -182,7 +201,11 @@ export function AlertModePage() {
       setPermission(micState);
       if (micState !== 'granted') return;
       try {
-        await startListening(selectedSounds, handleDetection);
+        await startListening(selectedSounds, handleDetection, {
+          notifTitle: i18n.t('alertMode.backgroundNotifTitle'),
+          notifBody: i18n.t('alertMode.backgroundNotifBody'),
+          stopLabel: i18n.t('alertMode.backgroundStopAction'),
+        });
         setMonitoring(true);
         setErrorMsg(null);
       } catch {
@@ -228,7 +251,11 @@ export function AlertModePage() {
     }
 
     try {
-      await startListening(selectedSounds, handleDetection);
+      await startListening(selectedSounds, handleDetection, {
+        notifTitle: t('alertMode.backgroundNotifTitle'),
+        notifBody: t('alertMode.backgroundNotifBody'),
+        stopLabel: t('alertMode.backgroundStopAction'),
+      });
       updateSettings({ autoMonitorAlerts: true });
       void requestAlertNotificationPermission();
       setMonitoring(true);
@@ -391,8 +418,14 @@ export function AlertModePage() {
       </section>
 
       <div className="feedback-note feedback-note--info" role="note">
-        <strong>{t('alertMode.keepOpenTitle')}</strong>{' '}
-        {t('alertMode.keepOpenBody')}
+        <strong>
+          {nativeBackground
+            ? t('alertMode.backgroundActiveTitle')
+            : t('alertMode.keepOpenTitle')}
+        </strong>{' '}
+        {nativeBackground
+          ? t('alertMode.backgroundActiveBody')
+          : t('alertMode.keepOpenBody')}
       </div>
 
       <section

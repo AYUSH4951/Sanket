@@ -279,8 +279,14 @@
     "demoBodySuffix": "नीचे किसी भी चेतावनी स्क्रीन का पूर्वावलोकन करें:",
     "testSound": "{{label}} जांचें",
     "otherSoundCategoryOff": "{{label}} सुनाई दी (चेतावनी बंद)",
+    "otherSoundGlassBreak": "आसपास कांच या प्लेट टूटने की आवाज़ मिली!",
     "otherSoundHighPitch": "आसपास तेज़ पिच की आवाज़ मिली",
-    "otherSoundLoud": "आसपास तेज़ आवाज़ मिली"
+    "otherSoundLoud": "आसपास तेज़ आवाज़ मिली",
+    "backgroundActiveTitle": "बैकग्राउंड सुरक्षा तैयार है।",
+    "backgroundActiveBody": "शुरू करने के बाद स्क्रीन बंद होने या दूसरे ऐप चलाते समय भी संकेत सुनता रहेगा, और रद्द करने तक 1 मिनट तक लगातार कंपन करेगा।",
+    "backgroundNotifTitle": "संकेत चेतावनी मोड चालू",
+    "backgroundNotifBody": "आग का अलार्म, बच्चे के रोने, डोरबेल, हॉर्न और कांच टूटने के लिए ऑफ़लाइन सुन रहा है।",
+    "backgroundStopAction": "रोकें"
   },
   "alertDetected": {
     "emergencyAlert": "आपातकालीन चेतावनी",

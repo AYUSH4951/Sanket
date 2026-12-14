@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { createSoundClassifier } from '../ml/soundClassifier.js';
 
 describe('ml/soundClassifier', () => {
-  it('calls onDetect only for selectedSounds after 2 consecutive stabilized windows', async () => {
+  it('calls onDetect only for selectedSounds after sustained stabilized windows', async () => {
     let capturedOnChunk = null;
     let capturedHopSize = null;
     const disconnect = vi.fn();
@@ -10,8 +10,11 @@ describe('ml/soundClassifier', () => {
 
     const predictions = [
       { soundId: 'doorbell', confidence: 0.9 }, // ignored: not in selectedSounds
-      { soundId: 'fire-alarm', confidence: 0.8 }, // window 1
-      { soundId: 'fire-alarm', confidence: 0.85 }, // window 2 -> accepted!
+      { soundId: 'fire-alarm', confidence: 0.8 },
+      { soundId: 'fire-alarm', confidence: 0.82 },
+      { soundId: 'fire-alarm', confidence: 0.84 },
+      { soundId: 'fire-alarm', confidence: 0.83 },
+      { soundId: 'fire-alarm', confidence: 0.85 }, // 5th window (~2.9s) -> accepted!
     ];
 
     const hook = createSoundClassifier({
@@ -31,8 +34,9 @@ describe('ml/soundClassifier', () => {
     const cleanup = hook({}, 48000, ['fire-alarm'], onDetect);
     expect(capturedHopSize).toBe(7800);
 
-    await capturedOnChunk(new Float32Array(15600));
-    await capturedOnChunk(new Float32Array(15600));
+    for (let i = 0; i < 5; i += 1) {
+      await capturedOnChunk(new Float32Array(15600));
+    }
     expect(onDetect).not.toHaveBeenCalled();
 
     await capturedOnChunk(new Float32Array(15600));
@@ -118,5 +122,37 @@ describe('ml/soundClassifier', () => {
     await pending;
 
     expect(onDetect).not.toHaveBeenCalled();
+  });
+
+  it('forwards sudden glass-break detection via onOtherSound', async () => {
+    let capturedOnChunk = null;
+    const onOtherSound = vi.fn();
+    const onDetect = vi.fn();
+
+    const hook = createSoundClassifier({
+      classifierFactory: () => ({
+        init: async () => {},
+        classifyFrame: async () => ({
+          category: null,
+          glassBreak: { confidence: 0.64 },
+        }),
+        dispose: vi.fn(),
+      }),
+      connectChunker: ({ onChunk }) => {
+        capturedOnChunk = onChunk;
+        return vi.fn();
+      },
+      onOtherSound,
+    });
+
+    const cleanup = hook({}, 48000, ['fire-alarm'], onDetect);
+    await capturedOnChunk(new Float32Array(15600));
+
+    expect(onDetect).not.toHaveBeenCalled();
+    expect(onOtherSound).toHaveBeenCalledWith({
+      kind: 'glass-break',
+      confidence: 0.64,
+    });
+    cleanup();
   });
 });

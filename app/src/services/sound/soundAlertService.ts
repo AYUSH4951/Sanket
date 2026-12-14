@@ -1,9 +1,24 @@
+import {
+  getSanketAlertPlugin,
+  isNativeAndroidAlertSupported,
+} from '../notifications/sanketAlertBridge';
+import { requestAlertNotificationPermission } from '../notifications/alertFeedbackService';
+import { notifyOtherSound } from '../../engine/ml/otherSoundBus';
 import type {
   SoundCategoryId,
   SoundClassifierHook,
   SoundDetectionCallback,
 } from '../../types';
-import { formatMediaError } from '../permissions/permissionsService';
+import {
+  formatMediaError,
+  queryMediaPermission,
+} from '../permissions/permissionsService';
+
+export interface StartListeningOptions {
+  notifTitle?: string;
+  notifBody?: string;
+  stopLabel?: string;
+}
 
 interface ActiveSoundSession {
   stream: MediaStream;
@@ -17,6 +32,10 @@ interface ActiveSoundSession {
 let activeSession: ActiveSoundSession | null = null;
 let registeredClassifier: SoundClassifierHook | null = null;
 let levelListeners = new Set<(level: number) => void>();
+let monitoringListeners = new Set<(monitoring: boolean) => void>();
+
+let nativeCleanupHandles: Array<{ remove: () => Promise<void> }> = [];
+let nativeOnDetect: SoundDetectionCallback | null = null;
 
 export function registerSoundClassifier(
   classifier: SoundClassifierHook | null,
@@ -25,7 +44,7 @@ export function registerSoundClassifier(
 }
 
 export function isSoundModelConnected(): boolean {
-  return registeredClassifier !== null;
+  return isNativeAndroidAlertSupported() || registeredClassifier !== null;
 }
 
 export function subscribeAudioLevel(
@@ -37,21 +56,54 @@ export function subscribeAudioLevel(
   };
 }
 
+export function subscribeMonitoringState(
+  listener: (monitoring: boolean) => void,
+): () => void {
+  monitoringListeners.add(listener);
+  return () => {
+    monitoringListeners.delete(listener);
+  };
+}
+
 function notifyAudioLevel(level: number): void {
   for (const listener of levelListeners) {
     listener(level);
   }
 }
 
+function notifyMonitoringState(monitoring: boolean): void {
+  for (const listener of monitoringListeners) {
+    listener(monitoring);
+  }
+}
+
 export function isMicrophoneSupported(): boolean {
   return (
-    typeof navigator !== 'undefined' &&
-    Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+    isNativeAndroidAlertSupported() ||
+    (typeof navigator !== 'undefined' &&
+      Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia))
   );
 }
 
+export async function isBackgroundMonitoringActive(): Promise<boolean> {
+  const plugin = getSanketAlertPlugin();
+  if (plugin) {
+    try {
+      const res = await plugin.isMonitoring();
+      return Boolean(res?.monitoring);
+    } catch {
+      return false;
+    }
+  }
+  return activeSession !== null;
+}
+
 export async function requestMicrophonePermission(): Promise<void> {
-  if (!isMicrophoneSupported()) {
+  if (
+    typeof navigator === 'undefined' ||
+    !navigator.mediaDevices ||
+    !navigator.mediaDevices.getUserMedia
+  ) {
     throw new Error('errors.media.micUnsupported');
   }
   let stream: MediaStream | null = null;
@@ -71,18 +123,76 @@ export async function requestMicrophonePermission(): Promise<void> {
   }
 }
 
+async function clearNativeListeners(): Promise<void> {
+  const handles = nativeCleanupHandles;
+  nativeCleanupHandles = [];
+  await Promise.all(handles.map((h) => h.remove().catch(() => {})));
+}
+
+export async function attachNativeAudioListeners(
+  onDetect?: SoundDetectionCallback,
+): Promise<void> {
+  if (onDetect) {
+    nativeOnDetect = onDetect;
+  }
+  const plugin = getSanketAlertPlugin();
+  if (!plugin || nativeCleanupHandles.length > 0) return;
+
+  const h1 = await plugin.addListener('audioLevel', (ev) => {
+    notifyAudioLevel(typeof ev.level === 'number' ? ev.level : 0);
+  });
+  const h2 = await plugin.addListener('alertDetected', (ev) => {
+    if (nativeOnDetect) {
+      nativeOnDetect({
+        soundId: ev.soundId,
+        confidence: ev.confidence,
+        timestamp: ev.timestamp,
+        source: 'model',
+      });
+    }
+  });
+  const h3 = await plugin.addListener('glassBreakDetected', (ev) => {
+    notifyOtherSound({ kind: 'glass-break', confidence: ev.confidence });
+  });
+  const h4 = await plugin.addListener('monitoringChanged', (ev) => {
+    const active = Boolean(ev.monitoring);
+    notifyMonitoringState(active);
+    if (!active) {
+      notifyAudioLevel(0);
+    }
+  });
+
+  nativeCleanupHandles = [h1, h2, h3, h4];
+}
+
 /**
  * Integration interface for environmental sound classification:
- * startListening(selectedSounds, onDetect)
+ * startListening(selectedSounds, onDetect, options)
  * stopListening()
- *
- * Captures local microphone audio strictly on-device to measure live ambient
- * level and feed the registered ML classifier when connected.
  */
 export async function startListening(
   selectedSounds: SoundCategoryId[],
   onDetect: SoundDetectionCallback,
+  options: StartListeningOptions = {},
 ): Promise<void> {
+  const plugin = getSanketAlertPlugin();
+  if (plugin) {
+    const micPerm = await queryMediaPermission('microphone');
+    if (micPerm !== 'granted') {
+      await requestMicrophonePermission();
+    }
+    void requestAlertNotificationPermission();
+    await attachNativeAudioListeners(onDetect);
+    await plugin.startMonitoring({
+      enabledSounds: [...selectedSounds],
+      notifTitle: options.notifTitle,
+      notifBody: options.notifBody,
+      stopLabel: options.stopLabel,
+    });
+    notifyMonitoringState(true);
+    return;
+  }
+
   stopListening();
 
   if (!isMicrophoneSupported()) {
@@ -161,12 +271,27 @@ export async function startListening(
   };
 
   activeSession = session;
+  notifyMonitoringState(true);
   session.rafId = window.requestAnimationFrame(updateMeter);
 }
 
-export function stopListening(): void {
-  if (!activeSession) {
+export function stopListening(
+  options: { stopBackground?: boolean } = {},
+): void {
+  const stopBg = options.stopBackground ?? true;
+  const plugin = getSanketAlertPlugin();
+  if (plugin && stopBg) {
+    nativeOnDetect = null;
+    void clearNativeListeners();
+    void plugin.stopMonitoring().catch(() => {});
+    notifyMonitoringState(false);
     notifyAudioLevel(0);
+  }
+
+  if (!activeSession) {
+    if (!plugin || stopBg) {
+      notifyAudioLevel(0);
+    }
     return;
   }
 
@@ -193,6 +318,7 @@ export function stopListening(): void {
     // Ignore close errors
   });
 
+  notifyMonitoringState(false);
   notifyAudioLevel(0);
 }
 

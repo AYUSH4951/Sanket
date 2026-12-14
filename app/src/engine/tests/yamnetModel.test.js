@@ -1,11 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   DEFAULT_MODEL_URL,
+  GLASS_BREAK_INDICES,
   MUSIC_INDEX,
   SILENCE_INDEX,
   SPEECH_INDEX,
   YAMNET_CLASS_MAP,
   createYamnetClassifier,
+  mapYamnetGlassBreak,
   mapYamnetScores,
   normalizePeak,
 } from '../ml/yamnetModel.js';
@@ -114,5 +116,37 @@ describe('ml/yamnetModel', () => {
 
     clf.dispose();
     expect(disposeModel).toHaveBeenCalledTimes(1);
+  });
+
+  it('detects sudden glass/plate breaking impacts only when energy is sharp and speech is not dominant', async () => {
+    const scores = new Float32Array(521);
+    scores[437] = 0.55; // Shatter
+    expect(GLASS_BREAK_INDICES).toContain(437);
+    expect(mapYamnetGlassBreak(scores)).toEqual({ confidence: expect.closeTo(0.55, 5) });
+
+    scores[SPEECH_INDEX] = 0.8;
+    expect(mapYamnetGlassBreak(scores)).toBeNull();
+
+    const okScores = new Float32Array(521);
+    okScores[464] = 0.52; // Breaking
+    const disposeTensor = vi.fn();
+    const mockTf = {
+      loadGraphModel: vi.fn().mockResolvedValue({
+        predict: vi.fn(() => ({ data: vi.fn().mockResolvedValue(okScores), dispose: disposeTensor })),
+        dispose: vi.fn(),
+      }),
+      tensor1d: vi.fn(() => ({ dispose: disposeTensor })),
+    };
+
+    const clf = createYamnetClassifier({ modelUrl: DEFAULT_MODEL_URL, tf: mockTf });
+    // Soft background hum (rms 0.02 < 0.045 glass RMS gate) skips glass-break alert
+    const soft = new Float32Array(15600).fill(0.02);
+    expect((await clf.classifyFrame(soft)).glassBreak).toBeNull();
+
+    // Sharp plate/glass break spike triggers
+    const sharp = new Float32Array(15600);
+    sharp[200] = 0.7;
+    sharp[201] = -0.65;
+    expect((await clf.classifyFrame(sharp)).glassBreak?.confidence).toBeCloseTo(0.52, 5);
   });
 });

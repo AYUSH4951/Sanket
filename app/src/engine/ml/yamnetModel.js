@@ -6,7 +6,10 @@
  */
 
 export const DEFAULT_MODEL_URL = '/models/yamnet/model.json';
-export const MIN_CHUNK_RMS = 0.008;
+export const MIN_CHUNK_RMS = 0.015;
+export const GLASS_BREAK_MIN_RMS = 0.045;
+export const GLASS_BREAK_MIN_PEAK = 0.35;
+export const GLASS_BREAK_MIN_CONFIDENCE = 0.38;
 const DEBUG = false;
 
 export const SPEECH_INDEX = 0;
@@ -36,13 +39,26 @@ export const YAMNET_CLASS_MAP = Object.freeze({
   325: 'vehicle-horn', // Train horn
 
   // Fire Alarm / Emergency Siren
+  317: 'fire-alarm', // Police car (siren)
+  318: 'fire-alarm', // Ambulance (siren)
+  319: 'fire-alarm', // Fire engine, fire truck (siren)
   390: 'fire-alarm', // Siren
   391: 'fire-alarm', // Civil defense siren
   393: 'fire-alarm', // Smoke detector
   394: 'fire-alarm', // Fire alarm
 });
 
-function computeRms(samples) {
+/**
+ * Exact 0-based YAMNet indices for sudden plate / glass breaking crashes.
+ */
+export const GLASS_BREAK_INDICES = Object.freeze([
+  435, // Glass
+  437, // Shatter
+  463, // Smash, crash
+  464, // Breaking
+]);
+
+export function computeRms(samples) {
   let sum = 0;
   for (let i = 0; i < samples.length; i += 1) {
     const s = samples[i];
@@ -51,13 +67,18 @@ function computeRms(samples) {
   return Math.sqrt(sum / samples.length);
 }
 
-export function normalizePeak(samples) {
-  if (!samples || samples.length === 0) return new Float32Array(0);
+export function computePeak(samples) {
   let maxAbs = 0;
   for (let i = 0; i < samples.length; i += 1) {
     const abs = Math.abs(samples[i]);
     if (abs > maxAbs) maxAbs = abs;
   }
+  return maxAbs;
+}
+
+export function normalizePeak(samples) {
+  if (!samples || samples.length === 0) return new Float32Array(0);
+  const maxAbs = computePeak(samples);
   if (maxAbs <= 1e-6) return new Float32Array(samples);
   const scale = 0.95 / maxAbs;
   const out = new Float32Array(samples.length);
@@ -137,7 +158,7 @@ export function mapYamnetScores(scores) {
 
     const speechScore = SPEECH_INDEX < stride ? Number(scores[offset + SPEECH_INDEX] || 0) : 0;
     const musicScore = MUSIC_INDEX < stride ? Number(scores[offset + MUSIC_INDEX] || 0) : 0;
-    const dominatedBySpeech = speechScore > 0.5 && speechScore > bestScore * 1.35;
+    const dominatedBySpeech = speechScore > 0.45 && speechScore > bestScore * 1.25;
     const dominatedByMusic = musicScore > 0.5 && musicScore > bestScore * 1.35;
     if (dominatedBySpeech || dominatedByMusic) {
       continue;
@@ -149,6 +170,55 @@ export function mapYamnetScores(scores) {
   }
 
   return bestGlobal;
+}
+
+/**
+ * Detect sudden glass / plate breaking impacts across YAMNet frames.
+ * Rejects silence and speech-dominated frames.
+ * @param {ArrayLike<number> | null | undefined} scores
+ * @returns {{ confidence: number } | null}
+ */
+export function mapYamnetGlassBreak(scores) {
+  if (!scores || typeof scores.length !== 'number' || scores.length === 0) {
+    return null;
+  }
+
+  const numFrames =
+    scores.length >= NUM_YAMNET_CLASSES
+      ? Math.floor(scores.length / NUM_YAMNET_CLASSES)
+      : 1;
+  const stride = numFrames > 1 ? NUM_YAMNET_CLASSES : scores.length;
+
+  let bestScore = 0;
+  for (let frame = 0; frame < numFrames; frame += 1) {
+    const offset = frame * stride;
+    const silenceScore =
+      SILENCE_INDEX < stride ? scores[offset + SILENCE_INDEX] : 0;
+    if (typeof silenceScore === 'number' && silenceScore >= 0.5) {
+      continue;
+    }
+
+    let frameSum = 0;
+    for (const idx of GLASS_BREAK_INDICES) {
+      if (idx >= stride) continue;
+      const s = scores[offset + idx];
+      if (typeof s === 'number' && Number.isFinite(s) && s > 0) {
+        frameSum = Math.min(1, frameSum + s);
+      }
+    }
+    if (frameSum < GLASS_BREAK_MIN_CONFIDENCE) continue;
+
+    const speechScore = SPEECH_INDEX < stride ? Number(scores[offset + SPEECH_INDEX] || 0) : 0;
+    if (speechScore > 0.45 && speechScore > frameSum * 1.25) {
+      continue;
+    }
+
+    if (frameSum > bestScore) {
+      bestScore = frameSum;
+    }
+  }
+
+  return bestScore > 0 ? { confidence: bestScore } : null;
 }
 
 /**
@@ -219,17 +289,14 @@ export function createYamnetClassifier({ modelUrl = DEFAULT_MODEL_URL, tf } = {}
     return initPromise;
   }
 
-  /**
-   * Classify a 15,600-sample 16 kHz mono Float32Array window.
-   * @param {Float32Array} chunk
-   * @returns {Promise<{ soundId: 'doorbell' | 'baby-cry' | 'vehicle-horn' | 'fire-alarm', confidence: number } | null>}
-   */
-  async function classify(chunk) {
+  async function runScores(chunk) {
     await init();
     if (isMock || !model || !tfLib || !chunk || chunk.length === 0) {
       return null;
     }
-    if (computeRms(chunk) < MIN_CHUNK_RMS) {
+    const rms = computeRms(chunk);
+    const peak = computePeak(chunk);
+    if (rms < MIN_CHUNK_RMS && peak < GLASS_BREAK_MIN_PEAK) {
       return null;
     }
 
@@ -245,15 +312,40 @@ export function createYamnetClassifier({ modelUrl = DEFAULT_MODEL_URL, tf } = {}
       } else {
         tensor?.dispose?.();
       }
-      const mapped = mapYamnetScores(scores);
       if (DEBUG) {
         const ms = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
-        console.debug('[YAMNet]', { ms: Math.round(ms * 10) / 10, top3: getTopKClasses(scores, 3), mapped });
+        const mapped = mapYamnetScores(scores);
+        console.debug('[YAMNet]', { rms: +rms.toFixed(4), peak: +peak.toFixed(4), ms: +ms.toFixed(1), mapped, top3: getTopKClasses(scores, 3) });
       }
-      return mapped;
+      return { scores, rms, peak };
     } finally {
       input?.dispose?.();
     }
+  }
+
+  /**
+   * Classify a 15,600-sample 16 kHz mono Float32Array window.
+   * @param {Float32Array} chunk
+   * @returns {Promise<{ soundId: 'doorbell' | 'baby-cry' | 'vehicle-horn' | 'fire-alarm', confidence: number } | null>}
+   */
+  async function classify(chunk) {
+    const out = await runScores(chunk);
+    if (!out) return null;
+    return mapYamnetScores(out.scores);
+  }
+
+  /**
+   * Classify both standard safety categories and sudden glass/plate breaking impacts.
+   * @param {Float32Array} chunk
+   */
+  async function classifyFrame(chunk) {
+    const out = await runScores(chunk);
+    if (!out) return { category: null, glassBreak: null };
+    const category = mapYamnetScores(out.scores);
+    const isSharpEnergy =
+      out.rms >= GLASS_BREAK_MIN_RMS || out.peak >= GLASS_BREAK_MIN_PEAK;
+    const glassBreak = isSharpEnergy ? mapYamnetGlassBreak(out.scores) : null;
+    return { category, glassBreak };
   }
 
   function dispose() {
@@ -268,6 +360,7 @@ export function createYamnetClassifier({ modelUrl = DEFAULT_MODEL_URL, tf } = {}
   return {
     init,
     classify,
+    classifyFrame,
     dispose,
     get isMock() {
       return isMock;

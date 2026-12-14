@@ -1,12 +1,13 @@
-export const LOUD_RMS_THRESHOLD = 0.035;
-export const SUSTAINED_LOUD_MS = 200;
+export const LOUD_RMS_THRESHOLD = 0.06;
+export const SUSTAINED_LOUD_MS = 2500;
 export const HIGH_CENTROID_HZ = 1800;
-export const NOTICE_COOLDOWN_MS = 4000;
+export const NOTICE_COOLDOWN_MS = 5000;
 
 export type SoundBrightness = 'high' | 'normal';
 
 export type OtherSoundNotice =
   | { kind: 'category-off'; soundId: string; label: string }
+  | { kind: 'glass-break'; confidence: number }
   | { kind: 'unknown'; brightness: SoundBrightness };
 
 /**
@@ -57,6 +58,7 @@ export interface OtherSoundTrackerOptions {
 export interface OtherSoundTracker {
   pushSample: (sample: { rms: number; centroidHz: number; timestamp?: number }) => OtherSoundNotice | null;
   tryCategoryOff: (soundId: string, label: string, timestamp?: number) => OtherSoundNotice | null;
+  tryGlassBreak: (confidence: number, timestamp?: number) => OtherSoundNotice | null;
   reset: () => void;
 }
 
@@ -71,6 +73,7 @@ export function createOtherSoundTracker(
 
   let loudSince: number | null = null;
   let lastNoticeAt: number | null = null;
+  let lastGlassBreakAt: number | null = null;
 
   function isOnCooldown(t: number): boolean {
     return lastNoticeAt !== null && t - lastNoticeAt < cooldownMs;
@@ -119,10 +122,25 @@ export function createOtherSoundTracker(
     return { kind: 'category-off', soundId, label };
   }
 
+  function tryGlassBreak(
+    confidence: number,
+    timestamp?: number,
+  ): OtherSoundNotice | null {
+    const t = timestamp ?? now();
+    if (lastGlassBreakAt !== null && t - lastGlassBreakAt < cooldownMs) {
+      return null;
+    }
+    lastGlassBreakAt = t;
+    lastNoticeAt = t;
+    loudSince = null;
+    return { kind: 'glass-break', confidence };
+  }
+
   function reset(): void {
     loudSince = null;
     lastNoticeAt = null;
+    lastGlassBreakAt = null;
   }
 
-  return { pushSample, tryCategoryOff, reset };
+  return { pushSample, tryCategoryOff, tryGlassBreak, reset };
 }

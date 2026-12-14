@@ -7,10 +7,12 @@ import { AppShell } from '../../components/layout/AppShell';
 import { getSoundCategoryConfig } from '../../data/soundCategories';
 import { useApp } from '../../hooks/useApp';
 import {
+  ALERT_VIBRATION_TIMEOUT_MS,
   isVibrationSupported,
   stopVibration,
-  triggerVibration,
+  triggerAlertVibration,
 } from '../../services/notifications/alertFeedbackService';
+import { getSanketAlertPlugin } from '../../services/notifications/sanketAlertBridge';
 
 export function AlertDetectedPage() {
   const { activeAlert, dismissAlert, settings, navigate } = useApp();
@@ -22,12 +24,36 @@ export function AlertDetectedPage() {
       return;
     }
 
+    let cancelled = false;
     const category = getSoundCategoryConfig(activeAlert.soundId);
-    if (settings.vibrationAlerts && isVibrationSupported()) {
-      triggerVibration(category.vibrationPattern);
-    }
+
+    const startFeedback = async () => {
+      if (!settings.vibrationAlerts || !isVibrationSupported()) {
+        return;
+      }
+      const plugin = getSanketAlertPlugin();
+      if (plugin) {
+        try {
+          const status = await plugin.isAlertVibrating();
+          if (status.vibrating || cancelled) {
+            return;
+          }
+        } catch {
+          // Fall through and trigger alarm vibration directly
+        }
+      }
+      if (!cancelled) {
+        triggerAlertVibration(
+          category.vibrationPattern,
+          ALERT_VIBRATION_TIMEOUT_MS,
+        );
+      }
+    };
+
+    void startFeedback();
 
     return () => {
+      cancelled = true;
       stopVibration();
     };
   }, [activeAlert, navigate, settings.vibrationAlerts]);

@@ -5,9 +5,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { getSoundCategoryConfig } from '../data/soundCategories';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import i18n, { mapSettingsLanguage } from '../i18n';
+import { getSanketAlertPlugin } from '../services/notifications/sanketAlertBridge';
 import {
   clearCachedAppData,
   DEFAULT_SETTINGS,
@@ -143,6 +145,63 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setActiveAlert(null);
     navigate('alert-mode', { replace: true });
   }, [navigate]);
+
+  useEffect(() => {
+    const plugin = getSanketAlertPlugin();
+    if (!plugin) return;
+
+    const presentNativeAlert = (
+      soundId: SoundCategoryId,
+      confidence: number,
+      detectedAt: number,
+    ) => {
+      updateSettings({ autoMonitorAlerts: false });
+      const category = getSoundCategoryConfig(soundId);
+      triggerAlert({
+        soundId: category.id,
+        label: i18n.t(category.labelKey),
+        alertTitle: i18n.t(category.alertTitleKey),
+        severity: category.severity,
+        confidence,
+        detectedAt,
+        source: 'model',
+        guidance: i18n.t(category.guidanceKey),
+      });
+    };
+
+    const syncPendingAlert = async () => {
+      try {
+        const pending = await plugin.consumePendingAlert();
+        if (pending.hasAlert && pending.soundId) {
+          presentNativeAlert(
+            pending.soundId,
+            pending.confidence ?? 0.9,
+            pending.timestamp ?? Date.now(),
+          );
+        }
+      } catch {
+        // Ignore bridge query errors
+      }
+    };
+
+    void syncPendingAlert();
+
+    let handlePromise = plugin.addListener('alertDetected', (ev) => {
+      presentNativeAlert(ev.soundId, ev.confidence, ev.timestamp);
+    });
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void syncPendingAlert();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      void handlePromise.then((h) => h.remove()).catch(() => {});
+    };
+  }, [triggerAlert, updateSettings]);
 
   const value = useMemo(
     () => ({

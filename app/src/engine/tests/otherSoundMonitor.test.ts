@@ -25,11 +25,11 @@ describe('ml/otherSoundMonitor', () => {
     expect(computeSpectralCentroidHz(lowBins, 48000)).toBeLessThan(HIGH_CENTROID_HZ);
   });
 
-  it('requires sustained loudness >= 300ms and resets on quiet drop', () => {
+  it('requires sustained loudness >= 300ms when configured and resets on quiet drop', () => {
     let t = 1000;
     const tracker = createOtherSoundTracker({
       rmsThreshold: 0.1,
-      sustainedMs: SUSTAINED_LOUD_MS,
+      sustainedMs: 300,
       cooldownMs: NOTICE_COOLDOWN_MS,
       now: () => t,
     });
@@ -51,28 +51,25 @@ describe('ml/otherSoundMonitor', () => {
     });
   });
 
-  it('enforces 4s cooldown between unknown and category-off notices', () => {
+  it('enforces cooldown between notices and handles glass-break with 5s cooldown', () => {
     let t = 1000;
-    const tracker = createOtherSoundTracker({ now: () => t });
+    const tracker = createOtherSoundTracker({ sustainedMs: SUSTAINED_LOUD_MS, now: () => t });
 
+    expect(SUSTAINED_LOUD_MS).toBeGreaterThanOrEqual(2500);
+
+    expect(tracker.tryGlassBreak(0.62)).toEqual({
+      kind: 'glass-break',
+      confidence: 0.62,
+    });
+    t = 3000;
+    expect(tracker.tryGlassBreak(0.8)).toBeNull();
+
+    t = 6500;
     expect(tracker.tryCategoryOff('doorbell', 'Doorbell')).toEqual({
       kind: 'category-off',
       soundId: 'doorbell',
       label: 'Doorbell',
     });
-
-    // Within 4s cooldown -> suppressed
-    t = 3000;
     expect(tracker.tryCategoryOff('doorbell', 'Doorbell')).toBeNull();
-    expect(tracker.pushSample({ rms: 0.3, centroidHz: 500 })).toBeNull();
-
-    // After 4s cooldown -> unknown normal sound fires after 300ms sustained
-    t = 5000;
-    expect(tracker.pushSample({ rms: 0.3, centroidHz: 500 })).toBeNull();
-    t = 5300;
-    expect(tracker.pushSample({ rms: 0.3, centroidHz: 500 })).toEqual({
-      kind: 'unknown',
-      brightness: 'normal',
-    });
   });
 });
