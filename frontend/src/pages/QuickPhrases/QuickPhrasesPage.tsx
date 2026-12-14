@@ -7,6 +7,8 @@ import { TopBar } from '../../components/navigation/TopBar';
 import { getLanguageOption } from '../../data/languages';
 import { QUICK_PHRASES } from '../../data/phrases';
 import { useApp } from '../../hooks/useApp';
+import { useHindiVoiceMissing } from '../../hooks/useHindiVoiceMissing';
+import { resolveServiceError } from '../../i18n/errorMessage';
 import { triggerVibration } from '../../services/notifications/alertFeedbackService';
 import {
   addCustomPhrase,
@@ -31,6 +33,7 @@ export function QuickPhrasesPage() {
   const [selectedPhrase, setSelectedPhrase] = useState<QuickPhrase | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [ttsFallbackActive, setTtsFallbackActive] = useState(false);
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [newLabel, setNewLabel] = useState('');
@@ -41,6 +44,7 @@ export function QuickPhrasesPage() {
 
   const languageOption = getLanguageOption(settings.language);
   const ttsSupported = isTtsSupported();
+  const hindiVoiceMissing = useHindiVoiceMissing(settings.language);
 
   const suggestedStarters = useMemo(
     () => [
@@ -86,9 +90,19 @@ export function QuickPhrasesPage() {
       return;
     }
 
+    const useEnglishFallback =
+      settings.language === 'hi-IN' &&
+      hindiVoiceMissing &&
+      !phrase.custom &&
+      Boolean(phrase.spokenText['en-IN']);
+    const spokenText = useEnglishFallback
+      ? phrase.spokenText['en-IN']
+      : text;
+
+    setTtsFallbackActive(false);
     setStatusMessage(t('quickPhrases.speakingNow'));
-    speakText(text, {
-      lang: languageOption.ttsLang,
+    speakText(spokenText, {
+      lang: useEnglishFallback ? 'en-IN' : languageOption.ttsLang,
       onStart: () => {
         setIsSpeaking(true);
         setStatusMessage(t('quickPhrases.speakingNow'));
@@ -97,9 +111,14 @@ export function QuickPhrasesPage() {
         setIsSpeaking(false);
         setStatusMessage(t('quickPhrases.spokenAloud'));
       },
+      onVoiceFallback: () => {
+        setTtsFallbackActive(true);
+      },
       onError: (reason) => {
         setIsSpeaking(false);
-        setStatusMessage(reason);
+        setStatusMessage(
+          resolveServiceError(t, reason, 'errors.tts.playFailed'),
+        );
       },
     });
   };
@@ -151,6 +170,11 @@ export function QuickPhrasesPage() {
       selectedPhrase.spokenText['en-IN'])
     : null;
 
+  const showHindiVoiceNotice =
+    settings.voiceOutput &&
+    ttsSupported &&
+    (hindiVoiceMissing || (settings.language === 'hi-IN' && ttsFallbackActive));
+
   return (
     <AppShell
       header={
@@ -185,6 +209,11 @@ export function QuickPhrasesPage() {
         </p>
         {statusMessage && (
           <p style={{ fontSize: '0.875rem', opacity: 0.9 }}>{statusMessage}</p>
+        )}
+        {showHindiVoiceNotice && (
+          <p style={{ fontSize: '0.8125rem', opacity: 0.9 }}>
+            {t('errors.tts.hindiVoiceFallback')}
+          </p>
         )}
         {selectedPhrase && (
           <div style={{ paddingTop: 4 }}>

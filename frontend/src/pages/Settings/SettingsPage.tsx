@@ -8,6 +8,7 @@ import { AppShell } from '../../components/layout/AppShell';
 import { TopBar } from '../../components/navigation/TopBar';
 import { SUPPORTED_LANGUAGES } from '../../data/languages';
 import { useApp } from '../../hooks/useApp';
+import { resolveServiceError } from '../../i18n/errorMessage';
 import {
   startCameraStream,
   stopCameraStream,
@@ -67,9 +68,7 @@ export function SettingsPage() {
       setCameraPerm('granted');
       setFeedback(t('settings.cameraGranted'));
     } catch (err) {
-      setPermError(
-        err instanceof Error ? err.message : t('settings.cameraVerifyError'),
-      );
+      setPermError(resolveServiceError(t, err, 'settings.cameraVerifyError'));
       setCameraPerm(await queryMediaPermission('camera'));
     }
   };
@@ -82,9 +81,7 @@ export function SettingsPage() {
       setMicPerm('granted');
       setFeedback(t('settings.micGranted'));
     } catch (err) {
-      setPermError(
-        err instanceof Error ? err.message : t('settings.micVerifyError'),
-      );
+      setPermError(resolveServiceError(t, err, 'settings.micVerifyError'));
       setMicPerm(await queryMediaPermission('microphone'));
     }
   };

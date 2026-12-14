@@ -114,7 +114,8 @@
     "stopListening": "Stop Listening",
     "clearCaptions": "Clear Captions",
     "micPermissionError": "Microphone permission error.",
-    "startFailed": "Unable to start speech recognition."
+    "startFailed": "Unable to start speech recognition.",
+    "languageFollowNote": "Live captions are shown as spoken and follow your selected language ({{language}}) without translating."
   },
   "signToSpeech": {
     "title": "Sign to Speech",
@@ -127,6 +128,8 @@
     "statusCameraStopped": "Camera Stopped",
     "statusNotRecognised": "not recognised",
     "statusSigning": "Signing...",
+    "statusProcessing": "Processing...",
+    "statusConnecting": "Connecting to sign server...",
     "statusShowSign": "Show a sign...",
     "statusLastNotRecognised": "Last segment: not recognised",
     "modeConnected": "{{mode}} Model Connected",
@@ -349,6 +352,48 @@
     },
     "phrases": {
       "emptyText": "Phrase text cannot be empty."
+    }
+  },
+  "typeToTalk": {
+    "title": "Type & Reply",
+    "subtitle": "Offline text communication",
+    "communicationAria": "Communication side",
+    "tabSpeak": "Type to Speak",
+    "tabReply": "Listener Reply",
+    "speakingNowLabel": "Speaking Now",
+    "yourMessageLabel": "Your Message",
+    "emptyPrompt": "Type any sentence below to show and speak aloud",
+    "speakCardAria": "Type message to speak",
+    "inputLabel": "Type any sentence ({{language}})",
+    "inputPlaceholder": "e.g. \"Excuse me, where is platform 3?\"",
+    "speakAloud": "Speak Aloud",
+    "pinned": "Pinned!",
+    "pinPhrase": "Pin Phrase",
+    "clear": "Clear",
+    "switchAria": "Switch to reply or saved phrases",
+    "letThemReply": "Let Them Reply",
+    "quickPhrases": "Quick Phrases",
+    "listenerReplyHeading": "Listener Reply (Large Text)",
+    "listenerEmptyHint": "Hand the phone to the other person so they can type or tap a reply below. Works 100% offline, even in loud traffic.",
+    "replyCardAria": "Listener reply box",
+    "replyInputLabel": "Type your reply here",
+    "replyPlaceholder": "Type your reply in plain words...",
+    "quickReplyAria": "Quick reply buttons",
+    "clearReply": "Clear Reply",
+    "myTurnSpeak": "My Turn (Speak)",
+    "typeFirstNotice": "Type a sentence first.",
+    "typeFirstToPinNotice": "Type a sentence first to pin it.",
+    "mutedNotice": "Shown on screen (voice output is muted in Settings).",
+    "ttsUnavailableNotice": "Shown on screen (text-to-speech unavailable here).",
+    "speakingNow": "Speaking aloud...",
+    "spokenAloud": "Spoken aloud",
+    "pinnedNotice": "Saved & pinned to Quick Phrases.",
+    "shortcuts": {
+      "yes": "Yes",
+      "no": "No",
+      "wait": "Wait a moment",
+      "come": "Come this way",
+      "repeat": "Please repeat"
     }
   }
 }

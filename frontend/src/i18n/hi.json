@@ -114,7 +114,8 @@
     "stopListening": "सुनना बंद करें",
     "clearCaptions": "कैप्शन साफ़ करें",
     "micPermissionError": "माइक्रोफ़ोन अनुमति में समस्या।",
-    "startFailed": "आवाज़ पहचान शुरू नहीं हो सकी।"
+    "startFailed": "आवाज़ पहचान शुरू नहीं हो सकी।",
+    "languageFollowNote": "लाइव कैप्शन बिना अनुवाद के सीधे बोले गए रूप में और चुनी गई भाषा ({{language}}) के अनुसार दिखते हैं।"
   },
   "signToSpeech": {
     "title": "संकेत से आवाज़",
@@ -127,6 +128,8 @@
     "statusCameraStopped": "कैमरा बंद",
     "statusNotRecognised": "पहचान नहीं हुई",
     "statusSigning": "संकेत हो रहा है...",
+    "statusProcessing": "प्रोसेस हो रहा है...",
+    "statusConnecting": "संकेत सर्वर से जुड़ रहा है...",
     "statusShowSign": "कोई संकेत दिखाएं...",
     "statusLastNotRecognised": "पिछला हिस्सा: पहचान नहीं हुआ",
     "modeConnected": "{{mode}} मॉडल जुड़ा है",
@@ -349,6 +352,48 @@
     },
     "phrases": {
       "emptyText": "वाक्य खाली नहीं हो सकता।"
+    }
+  },
+  "typeToTalk": {
+    "title": "लिखकर बोलें और जवाब दें",
+    "subtitle": "ऑफ़लाइन टेक्स्ट संवाद",
+    "communicationAria": "संवाद का तरीका",
+    "tabSpeak": "लिखकर बोलें",
+    "tabReply": "सुनने वाले का जवाब",
+    "speakingNowLabel": "अभी बोल रहा है",
+    "yourMessageLabel": "आपका संदेश",
+    "emptyPrompt": "दिखाने और बोलकर सुनाने के लिए नीचे कोई वाक्य लिखें",
+    "speakCardAria": "बोलने के लिए संदेश लिखें",
+    "inputLabel": "कोई भी वाक्य लिखें ({{language}})",
+    "inputPlaceholder": "जैसे \"माफ़ कीजिए, प्लेटफ़ॉर्म 3 कहां है?\"",
+    "speakAloud": "बोलकर सुनाएं",
+    "pinned": "पिन हो गया!",
+    "pinPhrase": "वाक्य पिन करें",
+    "clear": "साफ़ करें",
+    "switchAria": "जवाब या सहेजे गए वाक्यों पर जाएं",
+    "letThemReply": "उन्हें जवाब लिखने दें",
+    "quickPhrases": "त्वरित वाक्य",
+    "listenerReplyHeading": "सुनने वाले का जवाब (बड़े अक्षरों में)",
+    "listenerEmptyHint": "दूसरा व्यक्ति नीचे जवाब लिख सके या चुन सके, इसके लिए फ़ोन उन्हें दें। तेज़ शोर में भी यह 100% ऑफ़लाइन काम करता है।",
+    "replyCardAria": "जवाब लिखने का बॉक्स",
+    "replyInputLabel": "अपना जवाब यहां लिखें",
+    "replyPlaceholder": "अपना जवाब सरल शब्दों में लिखें...",
+    "quickReplyAria": "त्वरित जवाब बटन",
+    "clearReply": "जवाब साफ़ करें",
+    "myTurnSpeak": "मेरी बारी (बोलें)",
+    "typeFirstNotice": "पहले कोई वाक्य लिखें।",
+    "typeFirstToPinNotice": "पिन करने के लिए पहले कोई वाक्य लिखें।",
+    "mutedNotice": "स्क्रीन पर दिखाया गया (सेटिंग्स में आवाज़ बंद है)।",
+    "ttsUnavailableNotice": "स्क्रीन पर दिखाया गया (यहां टेक्स्ट-टू-स्पीच उपलब्ध नहीं)।",
+    "speakingNow": "बोलकर सुना रहा है...",
+    "spokenAloud": "बोलकर सुना दिया",
+    "pinnedNotice": "त्वरित वाक्यों में सहेजा और पिन किया गया।",
+    "shortcuts": {
+      "yes": "हाँ",
+      "no": "नहीं",
+      "wait": "ज़रा रुकिए",
+      "come": "इधर आइए",
+      "repeat": "कृपया दोहराएं"
     }
   }
 }

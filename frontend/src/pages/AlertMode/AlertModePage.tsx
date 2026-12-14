@@ -15,6 +15,7 @@ import { subscribeOtherSound } from '../../engine/ml/otherSoundBus';
 import { initSoundClassifierIfAvailable } from '../../engine/register';
 import { useApp } from '../../hooks/useApp';
 import i18n from '../../i18n';
+import { resolveServiceError } from '../../i18n/errorMessage';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import {
   requestAlertNotificationPermission,
@@ -233,9 +234,7 @@ export function AlertModePage() {
       setMonitoring(true);
       setPermission('granted');
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : t('alertMode.startFailed');
-      setErrorMsg(msg);
+      setErrorMsg(resolveServiceError(t, err, 'alertMode.startFailed'));
       const state = await queryMediaPermission('microphone');
       setPermission(state);
       setMonitoring(false);
@@ -248,9 +247,7 @@ export function AlertModePage() {
       await requestMicrophonePermission();
       setPermission('granted');
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : t('alertMode.micPermissionError'),
-      );
+      setErrorMsg(resolveServiceError(t, err, 'alertMode.micPermissionError'));
       const state = await queryMediaPermission('microphone');
       setPermission(state);
     }

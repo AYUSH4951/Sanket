@@ -21,7 +21,7 @@ After each task: run npm test and npm run build in frontend/, tick PROGRESS.md, 
 action, commit. If credits/tokens may run out, commit a working stub first.
 
 ## Next action
-> Finish Step 2 Group 3: translate `TypeToTalkPage`, add SpeechToText language-follow note, and wire service error keys & Hindi TTS voice fallback notices across pages.
+> Finish Step 2 Group 4: move ISL and ASL sign-word Hindi mappings into JSON (`en.json` / `hi.json`) with lowercase lookup and fallback to original label, and add tests in `i18n.test.ts`.
 
 ## Status
 | ID | Task | Status | Notes |

@@ -8,6 +8,8 @@ import { AppShell } from '../../components/layout/AppShell';
 import { TopBar } from '../../components/navigation/TopBar';
 import { getLanguageOption } from '../../data/languages';
 import { useApp } from '../../hooks/useApp';
+import { useHindiVoiceMissing } from '../../hooks/useHindiVoiceMissing';
+import { resolveServiceError } from '../../i18n/errorMessage';
 import { translateSignWord } from '../../i18n/signWords';
 import {
   SIGN_CAMERA_CONFIG,
@@ -38,6 +40,8 @@ import type {
 const SIGN_STATUS_KEYS: Record<string, string> = {
   'not recognised': 'signToSpeech.statusNotRecognised',
   'Signing...': 'signToSpeech.statusSigning',
+  'Processing...': 'signToSpeech.statusProcessing',
+  'Connecting to sign server...': 'signToSpeech.statusConnecting',
   'Show a sign...': 'signToSpeech.statusShowSign',
 };
 
@@ -64,6 +68,7 @@ export function SignToSpeechPage() {
   >(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [speakFeedback, setSpeakFeedback] = useState<string | null>(null);
+  const [ttsFallbackActive, setTtsFallbackActive] = useState(false);
   const [glosses, setGlosses] = useState<string[]>([]);
   const [backendMode, setBackendMode] = useState<'asl_onnx' | 'isl'>('asl_onnx');
   const [activeWords, setActiveWords] = useState<string[]>([]);
@@ -71,6 +76,7 @@ export function SignToSpeechPage() {
   const modelConnected = isSignModelConnected();
   const cameraSupported = isCameraSupported();
   const languageOption = getLanguageOption(settings.language);
+  const hindiVoiceMissing = useHindiVoiceMissing(settings.language);
 
   const localizeStatus = (raw: string): string => {
     const key = SIGN_STATUS_KEYS[raw];
@@ -140,9 +146,9 @@ export function SignToSpeechPage() {
         setCameraActive(true);
         setPermission('granted');
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : t('signToSpeech.cameraStartFailed');
-        setStatusError(message);
+        setStatusError(
+          resolveServiceError(t, err, 'signToSpeech.cameraStartFailed'),
+        );
         const state = await queryMediaPermission('camera');
         setPermission(state);
       }
@@ -167,7 +173,7 @@ export function SignToSpeechPage() {
   };
 
   const speakOutLoud = useCallback(
-    (text: string) => {
+    (text: string, englishFallback?: string) => {
       if (!text.trim()) return;
       if (!settings.voiceOutput) {
         setSpeakFeedback(t('signToSpeech.voiceOffNotice'));
@@ -178,15 +184,26 @@ export function SignToSpeechPage() {
         return;
       }
 
+      const useEnglishFallback =
+        settings.language === 'hi-IN' &&
+        hindiVoiceMissing &&
+        Boolean(englishFallback?.trim());
+      const spoken = useEnglishFallback && englishFallback ? englishFallback : text;
+
+      setTtsFallbackActive(false);
       setSpeakFeedback(null);
-      speakText(text, {
-        lang: languageOption.ttsLang,
+      speakText(spoken, {
+        lang: useEnglishFallback ? 'en-IN' : languageOption.ttsLang,
         onStart: () => setSpeakFeedback(t('signToSpeech.speakingAloud')),
         onEnd: () => setSpeakFeedback(null),
-        onError: (reason) => setSpeakFeedback(reason),
+        onVoiceFallback: () => setTtsFallbackActive(true),
+        onError: (reason) =>
+          setSpeakFeedback(
+            resolveServiceError(t, reason, 'errors.tts.playFailed'),
+          ),
       });
     },
-    [languageOption.ttsLang, settings.voiceOutput, t],
+    [hindiVoiceMissing, languageOption.ttsLang, settings.language, settings.voiceOutput, t],
   );
 
   const handleToggleRecognition = async () => {
@@ -245,6 +262,7 @@ export function SignToSpeechPage() {
               lastSpokenFinalRef.current = result.label;
               speakOutLoud(
                 translateSignWord(result.label, settings.language),
+                result.label,
               );
             }
           } else {
@@ -265,7 +283,7 @@ export function SignToSpeechPage() {
         }
       } catch (err) {
         setStatusError(
-          err instanceof Error ? err.message : t('signToSpeech.predictionFailed'),
+          resolveServiceError(t, err, 'signToSpeech.predictionFailed'),
         );
         stopRecognitionLoop();
       } finally {
@@ -324,8 +342,16 @@ export function SignToSpeechPage() {
 
   const handleSpeakPrediction = () => {
     if (!prediction?.label) return;
-    speakOutLoud(translateSignWord(prediction.label, settings.language));
+    speakOutLoud(
+      translateSignWord(prediction.label, settings.language),
+      prediction.label,
+    );
   };
+
+  const showHindiVoiceNotice =
+    settings.voiceOutput &&
+    isTtsSupported() &&
+    (hindiVoiceMissing || (settings.language === 'hi-IN' && ttsFallbackActive));
 
   const modeShort = backendMode === 'asl_onnx' ? 'ASL' : 'ISL';
 
@@ -641,6 +667,17 @@ export function SignToSpeechPage() {
             }}
           >
             {speakFeedback}
+          </p>
+        )}
+        {showHindiVoiceNotice && (
+          <p
+            style={{
+              fontSize: '0.8125rem',
+              fontWeight: 600,
+              color: 'var(--color-text-muted)',
+            }}
+          >
+            {t('errors.tts.hindiVoiceFallback')}
           </p>
         )}
       </section>

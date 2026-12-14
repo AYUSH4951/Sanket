@@ -7,6 +7,7 @@ import { AppShell } from '../../components/layout/AppShell';
 import { TopBar } from '../../components/navigation/TopBar';
 import { getLanguageOption } from '../../data/languages';
 import { useApp } from '../../hooks/useApp';
+import { resolveServiceError } from '../../i18n/errorMessage';
 import { queryMediaPermission } from '../../services/permissions/permissionsService';
 import { requestMicrophonePermission } from '../../services/sound/soundAlertService';
 import {
@@ -29,6 +30,9 @@ export function SpeechToTextPage() {
 
   const supported = isSpeechRecognitionSupported();
   const languageOption = getLanguageOption(settings.language);
+  const languageLabel = languageOption.nameKey
+    ? t(languageOption.nameKey)
+    : languageOption.name;
 
   const stopListeningSession = useCallback(() => {
     if (sessionRef.current) {
@@ -62,11 +66,9 @@ export function SpeechToTextPage() {
       await requestMicrophonePermission();
       setPermission('granted');
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : t('speechToText.micPermissionError');
-      setErrorMsg(msg);
+      setErrorMsg(
+        resolveServiceError(t, err, 'speechToText.micPermissionError'),
+      );
       const state = await queryMediaPermission('microphone');
       setPermission(state);
       return;
@@ -90,16 +92,16 @@ export function SpeechToTextPage() {
           }
         },
         onError: (message, code) => {
-          setErrorMsg(message);
+          setErrorMsg(
+            resolveServiceError(t, message, 'speechToText.startFailed'),
+          );
           if (code === 'not-allowed' || code === 'service-not-allowed') {
             setPermission('denied');
           }
         },
       });
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : t('speechToText.startFailed'),
-      );
+      setErrorMsg(resolveServiceError(t, err, 'speechToText.startFailed'));
     }
   };
 
@@ -117,7 +119,7 @@ export function SpeechToTextPage() {
         <TopBar
           title={t('speechToText.title')}
           subtitle={t('speechToText.subtitle', {
-            language: languageOption.name,
+            language: languageLabel,
           })}
           onBack={() => navigate('talk-mode')}
           backLabel={t('common.backToTalkMode')}
@@ -185,6 +187,10 @@ export function SpeechToTextPage() {
           {errorMsg}
         </div>
       )}
+
+      <div className="feedback-note feedback-note--info" role="note">
+        {t('speechToText.languageFollowNote', { language: languageLabel })}
+      </div>
 
       <section
         className="caption-stage"
