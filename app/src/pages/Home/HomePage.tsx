@@ -29,16 +29,11 @@ export function HomePage() {
     >
       <section className="home-welcome" aria-label={t('home.welcomeAria')}>
         <h1 className="home-welcome__title">{t('home.title')}</h1>
-        <p className="home-welcome__subtitle">{t('home.subtitle')}</p>
-
-        <div className="home-status-row">
-          <StatusBadge
-            label={isOnline ? t('common.online') : t('home.offlineReady')}
-            tone={isOnline ? 'success' : 'warning'}
-            live={isOnline}
-          />
-          <StatusBadge label="On-Device Offline Models" tone="neutral" />
-        </div>
+        {!isOnline && (
+          <div className="home-status-row">
+            <StatusBadge label={t('home.offlineReady')} tone="warning" />
+          </div>
+        )}
       </section>
 
       <section className="home-cards" aria-label={t('home.modesAria')}>
@@ -58,21 +53,6 @@ export function HomePage() {
           onClick={() => navigate('alert-mode')}
         />
       </section>
-
-      <div
-        className="surface-card surface-card--tinted"
-        style={{
-          marginTop: 'auto',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-        }}
-      >
-        <Icon name="shield" size={24} />
-        <p style={{ fontSize: '0.875rem', fontWeight: 600 }}>
-          {t('home.privacyNote')}
-        </p>
-      </div>
     </AppShell>
   );
 }

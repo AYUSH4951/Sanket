@@ -10,6 +10,8 @@ export interface NativePendingAlert {
 }
 
 export interface SanketAlertPlugin {
+  requestMicPermission(): Promise<{ granted: boolean }>;
+  getMicPermissionState(): Promise<{ state: 'granted' | 'denied' | 'prompt' }>;
   startMonitoring(options: {
     enabledSounds: SoundCategoryId[];
     notifTitle?: string;
@@ -49,6 +51,10 @@ export interface SanketAlertPlugin {
   addListener(
     eventName: 'monitoringChanged',
     listenerFunc: (event: { monitoring: boolean }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: 'monitoringError',
+    listenerFunc: (event: { message: string }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
 }
 

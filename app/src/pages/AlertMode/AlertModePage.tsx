@@ -16,7 +16,6 @@ import { initSoundClassifierIfAvailable } from '../../engine/register';
 import { useApp } from '../../hooks/useApp';
 import i18n from '../../i18n';
 import { resolveServiceError } from '../../i18n/errorMessage';
-import { useWakeLock } from '../../hooks/useWakeLock';
 import {
   GLASS_BREAK_VIBRATION_PATTERN,
   requestAlertNotificationPermission,
@@ -27,6 +26,7 @@ import { isNativeAndroidAlertSupported } from '../../services/notifications/sank
 import { queryMediaPermission } from '../../services/permissions/permissionsService';
 import {
   attachNativeAudioListeners,
+  getNativeMicPermissionState,
   isBackgroundMonitoringActive,
   isMicrophoneSupported,
   isSoundModelConnected,
@@ -34,8 +34,8 @@ import {
   startListening,
   stopListening,
   subscribeAudioLevel,
+  subscribeMonitoringError,
   subscribeMonitoringState,
-  triggerDemoSoundDetection,
 } from '../../services/sound/soundAlertService';
 import type {
   PermissionStateValue,
@@ -53,9 +53,7 @@ export function AlertModePage() {
   const { t } = useTranslation();
   const [permission, setPermission] = useState<PermissionStateValue>('unknown');
   const [monitoring, setMonitoring] = useState(false);
-  const [modelConnected, setModelConnected] = useState(() =>
-    isSoundModelConnected(),
-  );
+  const [starting, setStarting] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [otherNotice, setOtherNotice] = useState<string | null>(null);
@@ -80,8 +78,6 @@ export function AlertModePage() {
 
   const micSupported = isMicrophoneSupported();
   const nativeBackground = isNativeAndroidAlertSupported();
-  const { supported: wakeLockSupported, isLocked: wakeLockActive } =
-    useWakeLock(monitoring && !nativeBackground);
 
   const selectedSounds = useMemo(
     () =>
@@ -118,22 +114,28 @@ export function AlertModePage() {
   );
 
   useEffect(() => {
-    void initSoundClassifierIfAvailable().then((ready) => {
-      if (ready || isSoundModelConnected()) {
-        setModelConnected(true);
-      }
-    });
-    void queryMediaPermission('microphone').then(setPermission);
+    void initSoundClassifierIfAvailable();
+
     if (nativeBackground) {
+      void getNativeMicPermissionState().then((s) => {
+        if (s) setPermission(s);
+      });
       void isBackgroundMonitoringActive().then((active) => {
         setMonitoring(active);
         if (active) {
           void attachNativeAudioListeners();
         }
       });
+    } else {
+      void queryMediaPermission('microphone').then(setPermission);
     }
+
     const unsubscribeMonitoring = subscribeMonitoringState((active) => {
       setMonitoring(active);
+    });
+    const unsubscribeError = subscribeMonitoringError((msg) => {
+      setErrorMsg(resolveServiceError(i18n.t.bind(i18n), msg, 'alertMode.startFailed'));
+      setMonitoring(false);
     });
     const smoother = meterSmootherRef.current;
     const unsubscribeLevel = subscribeAudioLevel((raw) => {
@@ -178,6 +180,7 @@ export function AlertModePage() {
 
     return () => {
       unsubscribeMonitoring();
+      unsubscribeError();
       unsubscribeLevel();
       unsubscribeOther();
       if (noticeTimerRef.current !== null) {
@@ -197,7 +200,9 @@ export function AlertModePage() {
       ) {
         return;
       }
-      const micState = await queryMediaPermission('microphone');
+      const micState = nativeBackground
+        ? ((await getNativeMicPermissionState()) ?? 'unknown')
+        : await queryMediaPermission('microphone');
       setPermission(micState);
       if (micState !== 'granted') return;
       try {
@@ -209,7 +214,7 @@ export function AlertModePage() {
         setMonitoring(true);
         setErrorMsg(null);
       } catch {
-        // User gesture may be required if browser suspended background audio
+        // User gesture may be required
       }
     };
 
@@ -230,6 +235,7 @@ export function AlertModePage() {
   }, [
     handleDetection,
     micSupported,
+    nativeBackground,
     selectedSounds,
     settings.autoMonitorAlerts,
   ]);
@@ -250,6 +256,7 @@ export function AlertModePage() {
       return;
     }
 
+    setStarting(true);
     try {
       await startListening(selectedSounds, handleDetection, {
         notifTitle: t('alertMode.backgroundNotifTitle'),
@@ -257,14 +264,20 @@ export function AlertModePage() {
         stopLabel: t('alertMode.backgroundStopAction'),
       });
       updateSettings({ autoMonitorAlerts: true });
-      void requestAlertNotificationPermission();
+      if (!nativeBackground) {
+        void requestAlertNotificationPermission();
+      }
       setMonitoring(true);
       setPermission('granted');
     } catch (err) {
       setErrorMsg(resolveServiceError(t, err, 'alertMode.startFailed'));
-      const state = await queryMediaPermission('microphone');
+      const state = nativeBackground
+        ? ((await getNativeMicPermissionState()) ?? 'denied')
+        : await queryMediaPermission('microphone');
       setPermission(state);
       setMonitoring(false);
+    } finally {
+      setStarting(false);
     }
   };
 
@@ -275,10 +288,14 @@ export function AlertModePage() {
       setPermission('granted');
     } catch (err) {
       setErrorMsg(resolveServiceError(t, err, 'alertMode.micPermissionError'));
-      const state = await queryMediaPermission('microphone');
+      const state = nativeBackground
+        ? ((await getNativeMicPermissionState()) ?? 'denied')
+        : await queryMediaPermission('microphone');
       setPermission(state);
     }
   };
+
+  const modelConnected = isSoundModelConnected();
 
   return (
     <AppShell
@@ -301,60 +318,26 @@ export function AlertModePage() {
         />
       }
     >
-      <div className="row-wrap">
-        <StatusBadge
-          label={
-            monitoring ? t('alertMode.monitoringActive') : t('alertMode.monitoringOff')
-          }
-          tone={monitoring ? 'success' : 'neutral'}
-          live={monitoring}
-        />
-        <StatusBadge
-          label={modelConnected ? t('common.modelConnected') : t('common.demoMode')}
-          tone={modelConnected ? 'success' : 'coral'}
-        />
-        <StatusBadge
-          label={t('common.micStatus', {
-            state: t(`permissions.${permission}`),
-          })}
-          tone={
-            permission === 'granted'
-              ? 'success'
-              : permission === 'denied'
-                ? 'danger'
-                : 'warning'
-          }
-        />
-      </div>
+      {(monitoring || !modelConnected) && (
+        <div className="row-wrap">
+          {monitoring && (
+            <StatusBadge
+              label={t('alertMode.monitoringActive')}
+              tone="success"
+              live
+            />
+          )}
+          {!modelConnected && (
+            <StatusBadge label={t('common.demoMode')} tone="coral" />
+          )}
+        </div>
+      )}
 
       <section
         className="surface-card"
         style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
         aria-label={t('alertMode.monitoringControlsAria')}
       >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 8,
-            flexWrap: 'wrap',
-          }}
-        >
-          <span style={{ fontWeight: 700, color: 'var(--color-deep-teal)' }}>
-            {t('alertMode.ambientAudioInput')}
-          </span>
-          <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
-            {monitoring
-              ? wakeLockActive
-                ? t('alertMode.screenKeptAwake')
-                : wakeLockSupported
-                  ? t('alertMode.listeningOnDevice')
-                  : t('alertMode.keepScreenAwake')
-              : t('alertMode.micIdle')}
-          </span>
-        </div>
-
         <div
           className="level-meter"
           role="meter"
@@ -378,7 +361,7 @@ export function AlertModePage() {
           fullWidth
           large
           onClick={() => void handleToggleMonitoring()}
-          disabled={!micSupported}
+          disabled={starting}
         >
           <Icon name={monitoring ? 'mic-off' : 'alert'} size={22} />
           <span>
@@ -388,7 +371,7 @@ export function AlertModePage() {
           </span>
         </ActionButton>
 
-        {permission !== 'granted' && micSupported && (
+        {permission === 'denied' && micSupported && (
           <ActionButton
             variant="outline"
             fullWidth
@@ -417,17 +400,6 @@ export function AlertModePage() {
         )}
       </section>
 
-      <div className="feedback-note feedback-note--info" role="note">
-        <strong>
-          {nativeBackground
-            ? t('alertMode.backgroundActiveTitle')
-            : t('alertMode.keepOpenTitle')}
-        </strong>{' '}
-        {nativeBackground
-          ? t('alertMode.backgroundActiveBody')
-          : t('alertMode.keepOpenBody')}
-      </div>
-
       <section
         className="settings-group"
         aria-label={t('alertMode.soundsToDetectAria')}
@@ -447,9 +419,6 @@ export function AlertModePage() {
                   </div>
                   <div className="setting-row__text">
                     <span className="setting-row__title">{categoryLabel}</span>
-                    <span className="setting-row__desc">
-                      {t(category.descriptionKey)}
-                    </span>
                   </div>
                 </div>
                 <ToggleSwitch
@@ -464,43 +433,6 @@ export function AlertModePage() {
           })}
         </div>
       </section>
-
-      {!modelConnected && (
-        <section
-          className="surface-card surface-card--coral"
-          aria-label={t('alertMode.demoAria')}
-          style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Icon name="warning" size={20} />
-            <h2 style={{ fontSize: '1rem', fontWeight: 800 }}>
-              {t('alertMode.demoTitle')}
-            </h2>
-          </div>
-          <p style={{ fontSize: '0.875rem', lineHeight: 1.45 }}>
-            {t('alertMode.demoBodyPrefix')}{' '}
-            <code>startListening(selectedSounds, onDetect)</code>.{' '}
-            {t('alertMode.demoBodySuffix')}
-          </p>
-          <div className="row-wrap">
-            {SOUND_CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                className="chip-btn"
-                onClick={() =>
-                  triggerDemoSoundDetection(cat.id, handleDetection)
-                }
-              >
-                <Icon name={getSoundIcon(cat.id)} size={16} />
-                <span>
-                  {t('alertMode.testSound', { label: t(cat.labelKey) })}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
     </AppShell>
   );
 }

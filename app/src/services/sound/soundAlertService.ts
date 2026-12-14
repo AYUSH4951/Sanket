@@ -2,17 +2,14 @@ import {
   getSanketAlertPlugin,
   isNativeAndroidAlertSupported,
 } from '../notifications/sanketAlertBridge';
-import { requestAlertNotificationPermission } from '../notifications/alertFeedbackService';
 import { notifyOtherSound } from '../../engine/ml/otherSoundBus';
 import type {
+  PermissionStateValue,
   SoundCategoryId,
   SoundClassifierHook,
   SoundDetectionCallback,
 } from '../../types';
-import {
-  formatMediaError,
-  queryMediaPermission,
-} from '../permissions/permissionsService';
+import { formatMediaError } from '../permissions/permissionsService';
 
 export interface StartListeningOptions {
   notifTitle?: string;
@@ -33,6 +30,7 @@ let activeSession: ActiveSoundSession | null = null;
 let registeredClassifier: SoundClassifierHook | null = null;
 let levelListeners = new Set<(level: number) => void>();
 let monitoringListeners = new Set<(monitoring: boolean) => void>();
+let monitoringErrorListeners = new Set<(message: string) => void>();
 
 let nativeCleanupHandles: Array<{ remove: () => Promise<void> }> = [];
 let nativeOnDetect: SoundDetectionCallback | null = null;
@@ -65,6 +63,15 @@ export function subscribeMonitoringState(
   };
 }
 
+export function subscribeMonitoringError(
+  listener: (message: string) => void,
+): () => void {
+  monitoringErrorListeners.add(listener);
+  return () => {
+    monitoringErrorListeners.delete(listener);
+  };
+}
+
 function notifyAudioLevel(level: number): void {
   for (const listener of levelListeners) {
     listener(level);
@@ -77,12 +84,29 @@ function notifyMonitoringState(monitoring: boolean): void {
   }
 }
 
+function notifyMonitoringError(message: string): void {
+  for (const listener of monitoringErrorListeners) {
+    listener(message);
+  }
+}
+
 export function isMicrophoneSupported(): boolean {
   return (
     isNativeAndroidAlertSupported() ||
     (typeof navigator !== 'undefined' &&
       Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia))
   );
+}
+
+export async function getNativeMicPermissionState(): Promise<PermissionStateValue | null> {
+  const plugin = getSanketAlertPlugin();
+  if (!plugin) return null;
+  try {
+    const res = await plugin.getMicPermissionState();
+    return res.state;
+  } catch {
+    return null;
+  }
 }
 
 export async function isBackgroundMonitoringActive(): Promise<boolean> {
@@ -99,6 +123,15 @@ export async function isBackgroundMonitoringActive(): Promise<boolean> {
 }
 
 export async function requestMicrophonePermission(): Promise<void> {
+  const plugin = getSanketAlertPlugin();
+  if (plugin) {
+    const res = await plugin.requestMicPermission();
+    if (!res?.granted) {
+      throw new Error('errors.media.micDenied');
+    }
+    return;
+  }
+
   if (
     typeof navigator === 'undefined' ||
     !navigator.mediaDevices ||
@@ -161,8 +194,13 @@ export async function attachNativeAudioListeners(
       notifyAudioLevel(0);
     }
   });
+  const h5 = await plugin.addListener('monitoringError', (ev) => {
+    if (ev?.message) {
+      notifyMonitoringError(ev.message);
+    }
+  });
 
-  nativeCleanupHandles = [h1, h2, h3, h4];
+  nativeCleanupHandles = [h1, h2, h3, h4, h5];
 }
 
 /**
@@ -177,11 +215,6 @@ export async function startListening(
 ): Promise<void> {
   const plugin = getSanketAlertPlugin();
   if (plugin) {
-    const micPerm = await queryMediaPermission('microphone');
-    if (micPerm !== 'granted') {
-      await requestMicrophonePermission();
-    }
-    void requestAlertNotificationPermission();
     await attachNativeAudioListeners(onDetect);
     await plugin.startMonitoring({
       enabledSounds: [...selectedSounds],

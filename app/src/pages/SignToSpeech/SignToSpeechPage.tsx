@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../../components/buttons/ActionButton';
 import { Icon } from '../../components/common/Icon';
-import { SignDebugOverlay } from '../../components/common/SignDebugOverlay';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { AppShell } from '../../components/layout/AppShell';
 import { TopBar } from '../../components/navigation/TopBar';
@@ -18,9 +17,7 @@ import {
   startCameraStream,
   stopCameraStream,
 } from '../../services/camera/cameraService';
-import { queryMediaPermission } from '../../services/permissions/permissionsService';
 import {
-  DEMO_ISL_SIGNS,
   clearSignSession,
   isSignModelConnected,
   predictSign,
@@ -32,7 +29,6 @@ import {
   stopSpeaking,
 } from '../../services/textToSpeech/ttsService';
 import type {
-  PermissionStateValue,
   SignDetectionInfo,
   SignPrediction,
 } from '../../types';
@@ -56,16 +52,12 @@ export function SignToSpeechPage() {
   const inFlightRef = useRef(false);
   const lastSpokenFinalRef = useRef<string | null>(null);
 
-  const [permission, setPermission] = useState<PermissionStateValue>('unknown');
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [cameraActive, setCameraActive] = useState(false);
   const [recognizing, setRecognizing] = useState(false);
   const [prediction, setPrediction] = useState<SignPrediction | null>(null);
   const [detection, setDetection] = useState<SignDetectionInfo | null>(null);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
-  const [predictionSource, setPredictionSource] = useState<
-    'model' | 'demo' | null
-  >(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [speakFeedback, setSpeakFeedback] = useState<string | null>(null);
   const [ttsFallbackActive, setTtsFallbackActive] = useState(false);
@@ -105,7 +97,6 @@ export function SignToSpeechPage() {
   }, [stopRecognitionLoop]);
 
   useEffect(() => {
-    void queryMediaPermission('camera').then(setPermission);
     return () => {
       stopCamera();
       stopSpeaking();
@@ -127,13 +118,10 @@ export function SignToSpeechPage() {
           });
         }
         setCameraActive(true);
-        setPermission('granted');
       } catch (err) {
         setStatusError(
           resolveServiceError(t, err, 'signToSpeech.cameraStartFailed'),
         );
-        const state = await queryMediaPermission('camera');
-        setPermission(state);
       }
     },
     [facingMode, stopCamera, t],
@@ -230,7 +218,6 @@ export function SignToSpeechPage() {
         }
         if (result.confidence > 0 || result.rejected || (result.top3 && result.top3.length > 0)) {
           setPrediction(result);
-          setPredictionSource('model');
           setLiveStatus(
             result.rejected && result.label !== 'not recognised'
               ? t('signToSpeech.statusLastNotRecognised')
@@ -289,24 +276,6 @@ export function SignToSpeechPage() {
     void scheduleLoop();
   };
 
-  const handleDemoSample = async (label: string) => {
-    setStatusError(null);
-    const frame =
-      videoRef.current && canvasRef.current && cameraActive
-        ? captureVideoFrame(videoRef.current, canvasRef.current)
-        : null;
-
-    const result = await predictSign({
-      imageData: frame?.imageData,
-      width: frame?.width ?? 640,
-      height: frame?.height ?? 480,
-      timestamp: Date.now(),
-      demoLabel: label,
-    });
-    setPrediction(result);
-    setPredictionSource('demo');
-  };
-
   const handleUndoGloss = () => {
     undoLastSignWord();
     lastSpokenFinalRef.current = null;
@@ -319,7 +288,6 @@ export function SignToSpeechPage() {
     setPrediction(null);
     setGlosses([]);
     setLiveStatus(null);
-    setPredictionSource(null);
     setSpeakFeedback(null);
   };
 
@@ -335,18 +303,6 @@ export function SignToSpeechPage() {
     settings.voiceOutput &&
     isTtsSupported() &&
     (hindiVoiceMissing || (settings.language === 'hi-IN' && ttsFallbackActive));
-
-  const modeShort = 'ISL';
-
-  const recognitionStatusLabel = !cameraSupported
-    ? t('signToSpeech.statusCameraUnsupported')
-    : recognizing
-      ? modelConnected
-        ? t('signToSpeech.statusRecognizing', { mode: modeShort })
-        : t('signToSpeech.statusDemoReady')
-      : cameraActive
-        ? t('signToSpeech.statusCameraActive')
-        : t('signToSpeech.statusCameraStopped');
 
   const displayPrediction = prediction
     ? translateSignWord(prediction.label, settings.language)
@@ -373,41 +329,20 @@ export function SignToSpeechPage() {
         />
       }
     >
-      <div className="row-wrap">
-        <StatusBadge
-          label={recognitionStatusLabel}
-          tone={recognizing ? 'success' : cameraActive ? 'neutral' : 'warning'}
-          live={recognizing}
-        />
-        <StatusBadge
-          label={
-            modelConnected
-              ? t('signToSpeech.modeConnected', { mode: modeShort })
-              : t('common.demoMode')
-          }
-          tone={modelConnected ? 'success' : 'coral'}
-        />
-        <StatusBadge
-          label={t('common.cameraStatus', {
-            state: t(`permissions.${permission}`),
-          })}
-          tone={
-            permission === 'granted'
-              ? 'success'
-              : permission === 'denied'
-                ? 'danger'
-                : 'neutral'
-          }
-        />
-        <StatusBadge
-          label={
-            settings.voiceOutput
-              ? t('signToSpeech.autoSpeakOn')
-              : t('signToSpeech.autoSpeakOff')
-          }
-          tone={settings.voiceOutput ? 'success' : 'neutral'}
-        />
-      </div>
+      {(recognizing || !modelConnected) && (
+        <div className="row-wrap">
+          {recognizing && (
+            <StatusBadge
+              label={t('signToSpeech.statusRecognizing', { mode: 'ISL' })}
+              tone="success"
+              live
+            />
+          )}
+          {!modelConnected && (
+            <StatusBadge label={t('common.demoMode')} tone="coral" />
+          )}
+        </div>
+      )}
 
       <div className="camera-frame" aria-label={t('signToSpeech.cameraPreviewAria')}>
         <video
@@ -429,9 +364,6 @@ export function SignToSpeechPage() {
               {cameraSupported
                 ? t('signToSpeech.cameraOff')
                 : t('signToSpeech.cameraUnavailable')}
-            </p>
-            <p style={{ fontSize: '0.875rem', opacity: 0.85 }}>
-              {t('signToSpeech.cameraHint')}
             </p>
           </div>
         )}
@@ -539,7 +471,6 @@ export function SignToSpeechPage() {
               {prediction.committed === false
                 ? ` • ${t('signToSpeech.topGuess')}`
                 : ''}
-              {predictionSource === 'demo' ? ` • ${t('common.demo')}` : ''}
             </span>
           )}
         </div>
@@ -643,42 +574,6 @@ export function SignToSpeechPage() {
           </p>
         )}
       </section>
-
-      <SignDebugOverlay debug={prediction?.debug} />
-
-      {(!modelConnected || statusError) && (
-        <section
-          className="surface-card surface-card--coral"
-          aria-label={t('signToSpeech.demoAria')}
-          style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Icon name="warning" size={20} />
-            <h2 style={{ fontSize: '1rem', fontWeight: 800 }}>
-              {modelConnected
-                ? t('signToSpeech.demoFallbackTitle')
-                : t('signToSpeech.demoTitle')}
-            </h2>
-          </div>
-          <p style={{ fontSize: '0.875rem', lineHeight: 1.45 }}>
-            {t('signToSpeech.demoBodyPrefix')}{' '}
-            <code>predictSign(frame)</code>{' '}
-            {t('signToSpeech.demoBodySuffix')}
-          </p>
-          <div className="row-wrap">
-            {DEMO_ISL_SIGNS.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                className="chip-btn"
-                onClick={() => void handleDemoSample(item.label)}
-              >
-                {translateSignWord(item.label, settings.language)}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
     </AppShell>
   );
 }

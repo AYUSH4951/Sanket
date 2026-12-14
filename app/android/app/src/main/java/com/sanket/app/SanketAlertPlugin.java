@@ -2,23 +2,37 @@ package com.sanket.app;
 
 import android.Manifest;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Build;
 
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONException;
 
 import java.util.ArrayList;
 
-@CapacitorPlugin(name = "SanketAlert")
+@CapacitorPlugin(
+    name = "SanketAlert",
+    permissions = {
+        @Permission(
+            alias = "microphone",
+            strings = { Manifest.permission.RECORD_AUDIO }
+        ),
+        @Permission(
+            alias = "notifications",
+            strings = { Manifest.permission.POST_NOTIFICATIONS }
+        )
+    }
+)
 public class SanketAlertPlugin extends Plugin implements SoundMonitorState.Listener {
 
     @Override
@@ -33,13 +47,78 @@ public class SanketAlertPlugin extends Plugin implements SoundMonitorState.Liste
     }
 
     @PluginMethod
+    public void requestMicPermission(PluginCall call) {
+        if (getPermissionState("microphone") == PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+            return;
+        }
+        requestPermissionForAlias("microphone", call, "micOnlyCallback");
+    }
+
+    @PermissionCallback
+    private void micOnlyCallback(PluginCall call) {
+        boolean granted = getPermissionState("microphone") == PermissionState.GRANTED;
+        if (granted) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+        } else {
+            call.reject("errors.media.micDenied");
+        }
+    }
+
+    @PluginMethod
+    public void getMicPermissionState(PluginCall call) {
+        PermissionState state = getPermissionState("microphone");
+        String value;
+        if (state == PermissionState.GRANTED) {
+            value = "granted";
+        } else if (state == PermissionState.DENIED) {
+            value = "denied";
+        } else {
+            value = "prompt";
+        }
+        JSObject ret = new JSObject();
+        ret.put("state", value);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void startMonitoring(PluginCall call) {
-        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            requestPermissionForAlias("microphone", call, "microphonePermsCallback");
+            return;
+        }
+        maybeRequestNotificationsAndStart(call);
+    }
+
+    @PermissionCallback
+    private void microphonePermsCallback(PluginCall call) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
             call.reject("errors.media.micDenied");
             return;
         }
+        maybeRequestNotificationsAndStart(call);
+    }
 
+    private void maybeRequestNotificationsAndStart(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && getPermissionState("notifications") == PermissionState.PROMPT) {
+            requestPermissionForAlias("notifications", call, "notificationsPermsCallback");
+            return;
+        }
+        launchForegroundService(call);
+    }
+
+    @PermissionCallback
+    private void notificationsPermsCallback(PluginCall call) {
+        // Start audio monitoring even if user declines optional notification permission
+        launchForegroundService(call);
+    }
+
+    private void launchForegroundService(PluginCall call) {
         JSArray soundsArr = call.getArray("enabledSounds");
         ArrayList<String> enabled = new ArrayList<>();
         if (soundsArr != null) {
@@ -61,23 +140,28 @@ public class SanketAlertPlugin extends Plugin implements SoundMonitorState.Liste
         intent.putExtra(SoundMonitorService.EXTRA_NOTIF_BODY, call.getString("notifBody"));
         intent.putExtra(SoundMonitorService.EXTRA_STOP_LABEL, call.getString("stopLabel"));
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            ContextCompat.startForegroundService(getContext(), intent);
-        } else {
-            getContext().startService(intent);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ContextCompat.startForegroundService(getContext(), intent);
+            } else {
+                getContext().startService(intent);
+            }
+            JSObject ret = new JSObject();
+            ret.put("started", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(e.getMessage() != null ? e.getMessage() : "alertMode.startFailed");
         }
-
-        JSObject ret = new JSObject();
-        ret.put("started", true);
-        call.resolve(ret);
     }
 
     @PluginMethod
     public void stopMonitoring(PluginCall call) {
         Intent intent = new Intent(getContext(), SoundMonitorService.class);
         intent.setAction(SoundMonitorService.ACTION_STOP);
-        getContext().startService(intent);
-
+        try {
+            getContext().startService(intent);
+        } catch (Exception ignored) {
+        }
         JSObject ret = new JSObject();
         ret.put("stopped", true);
         call.resolve(ret);
@@ -185,5 +269,12 @@ public class SanketAlertPlugin extends Plugin implements SoundMonitorState.Liste
         JSObject data = new JSObject();
         data.put("monitoring", monitoring);
         notifyListeners("monitoringChanged", data);
+    }
+
+    @Override
+    public void onMonitoringError(String message) {
+        JSObject data = new JSObject();
+        data.put("message", message);
+        notifyListeners("monitoringError", data);
     }
 }

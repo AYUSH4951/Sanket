@@ -12,6 +12,7 @@ public final class SoundMonitorState {
         void onAlertDetected(String soundId, double confidence, long timestamp);
         void onGlassBreakDetected(double confidence, long timestamp);
         void onMonitoringChanged(boolean monitoring);
+        void onMonitoringError(String message);
     }
 
     public static final class AlertRecord {
@@ -62,6 +63,12 @@ public final class SoundMonitorState {
         monitoring = active;
         for (Listener l : LISTENERS) {
             l.onMonitoringChanged(active);
+        }
+    }
+
+    public static void emitMonitoringError(String message) {
+        for (Listener l : LISTENERS) {
+            l.onMonitoringError(message);
         }
     }
 

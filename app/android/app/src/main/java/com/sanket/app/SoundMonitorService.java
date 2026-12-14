@@ -282,7 +282,7 @@ public class SoundMonitorService extends Service {
             AudioClassifier.AudioClassifierOptions options = AudioClassifier.AudioClassifierOptions.builder()
                     .setBaseOptions(baseOptions)
                     .setRunningMode(RunningMode.AUDIO_CLIPS)
-                    .setMaxResults(-1)
+                    .setScoreThreshold(0.01f)
                     .build();
             audioClassifier = AudioClassifier.createFromOptions(this, options);
 
@@ -302,6 +302,7 @@ public class SoundMonitorService extends Service {
 
             if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
                 Log.e(TAG, "AudioRecord failed to initialize");
+                SoundMonitorState.emitMonitoringError("Microphone unavailable on this device.");
                 stopAudioLoop();
                 stopSelf();
                 return;
@@ -374,6 +375,7 @@ public class SoundMonitorService extends Service {
             }
         } catch (Exception e) {
             Log.e(TAG, "Error in native audio monitoring loop", e);
+            SoundMonitorState.emitMonitoringError(e.getMessage() != null ? e.getMessage() : "Unable to start audio monitoring.");
         } finally {
             releaseAudioResources();
             if (running) {
