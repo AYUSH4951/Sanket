@@ -40,6 +40,7 @@ import {
   subscribeAudioLevel,
   subscribeMonitoringError,
   subscribeMonitoringState,
+  updateMonitoringSounds,
 } from '../../services/sound/soundAlertService';
 import type {
   PermissionStateValue,
@@ -306,6 +307,18 @@ export function AlertModePage() {
     }
   };
 
+  const handleToggleCategory = (categoryId: SoundCategoryId) => {
+    const nextEnabled = SOUND_CATEGORIES.filter((cat) =>
+      cat.id === categoryId
+        ? !settings.enabledSounds[cat.id]
+        : settings.enabledSounds[cat.id],
+    ).map((cat) => cat.id);
+    toggleSoundCategory(categoryId);
+    if (monitoring) {
+      void updateMonitoringSounds(nextEnabled);
+    }
+  };
+
   const modelConnected = isSoundModelConnected();
 
   return (
@@ -449,7 +462,7 @@ export function AlertModePage() {
                 </div>
                 <ToggleSwitch
                   checked={enabled}
-                  onToggle={() => toggleSoundCategory(category.id)}
+                  onToggle={() => handleToggleCategory(category.id)}
                   label={t('alertMode.monitorCategory', {
                     label: categoryLabel,
                   })}

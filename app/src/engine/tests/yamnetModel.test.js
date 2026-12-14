@@ -34,6 +34,15 @@ describe('ml/yamnetModel', () => {
     expect(YAMNET_CLASS_MAP[20]).toBe('baby-cry');
     expect(YAMNET_CLASS_MAP[393]).toBe('fire-alarm');
     expect(YAMNET_CLASS_MAP[350]).toBe('doorbell');
+    expect(YAMNET_CLASS_MAP[195]).toBe('doorbell');
+
+    // Weighted Bell + Ding + Chime sums into doorbell
+    const chimeScores = new Float32Array(521);
+    chimeScores[195] = 0.25; // Bell (0.85x)
+    chimeScores[477] = 0.22; // Ding (0.85x)
+    const chimeRes = mapYamnetScores(chimeScores);
+    expect(chimeRes?.soundId).toBe('doorbell');
+    expect(chimeRes?.confidence).toBeCloseTo(0.25 * 0.85 + 0.22 * 0.85, 5);
   });
 
   it('rejects silence and speech/music-dominated frames to prevent misfires', () => {

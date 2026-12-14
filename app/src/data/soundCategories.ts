@@ -8,7 +8,8 @@ export const SOUND_CATEGORIES: SoundCategoryConfig[] = [
     descriptionKey: 'sounds.doorbell.description',
     guidanceKey: 'sounds.doorbell.guidance',
     severity: 'info',
-    vibrationPattern: [250, 120, 250, 120, 400],
+    vibrationPattern: [180, 90, 180, 320, 180, 90, 380],
+    vibrationTimeoutMs: 15000,
   },
   {
     id: 'baby-cry',
@@ -17,7 +18,8 @@ export const SOUND_CATEGORIES: SoundCategoryConfig[] = [
     descriptionKey: 'sounds.babyCry.description',
     guidanceKey: 'sounds.babyCry.guidance',
     severity: 'warning',
-    vibrationPattern: [300, 150, 300, 150, 300],
+    vibrationPattern: [320, 140, 320, 140, 320],
+    vibrationTimeoutMs: 60000,
   },
   {
     id: 'fire-alarm',
@@ -26,7 +28,8 @@ export const SOUND_CATEGORIES: SoundCategoryConfig[] = [
     descriptionKey: 'sounds.fireAlarm.description',
     guidanceKey: 'sounds.fireAlarm.guidance',
     severity: 'emergency',
-    vibrationPattern: [500, 150, 500, 150, 500, 150, 700],
+    vibrationPattern: [600, 120, 600, 120, 600, 120, 900],
+    vibrationTimeoutMs: 60000,
   },
   {
     id: 'vehicle-horn',
@@ -35,7 +38,8 @@ export const SOUND_CATEGORIES: SoundCategoryConfig[] = [
     descriptionKey: 'sounds.vehicleHorn.description',
     guidanceKey: 'sounds.vehicleHorn.guidance',
     severity: 'warning',
-    vibrationPattern: [400, 120, 400, 120, 400],
+    vibrationPattern: [450, 100, 750],
+    vibrationTimeoutMs: 60000,
   },
 ];
 

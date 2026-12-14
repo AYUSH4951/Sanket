@@ -9,8 +9,8 @@ export const COOLDOWN_MS = 5000;
 export const CATEGORY_STABILIZER_RULES = Object.freeze({
   'fire-alarm': { minConfidence: 0.35, consecutive: 5 },
   'baby-cry': { minConfidence: 0.35, consecutive: 5 },
-  doorbell: { minConfidence: 0.42, consecutive: 2 },
-  'vehicle-horn': { minConfidence: 0.42, consecutive: 2 },
+  doorbell: { minConfidence: 0.34, consecutive: 1 },
+  'vehicle-horn': { minConfidence: 0.40, consecutive: 2 },
 });
 
 /**

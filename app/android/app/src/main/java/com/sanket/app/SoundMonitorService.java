@@ -59,26 +59,31 @@ public class SoundMonitorService extends Service {
     private static final int SAMPLE_RATE = 16000;
     private static final int WINDOW_SAMPLES = 15600;
     private static final int READ_CHUNK_SAMPLES = 1560; // ~97.5ms UI responsiveness
-    private static final int HOP_CHUNKS = 5;            // 5 * 1560 = 7800 samples (~0.4875s hop)
+    private static final int HOP_CHUNKS = 4;            // 4 * 1560 = 6240 samples (~0.39s hop)
 
-    private static final float MIN_CHUNK_RMS = 0.015f;
+    private static final float MIN_CHUNK_RMS = 0.010f;
+    private static final float MIN_DOORBELL_PEAK = 0.08f;
     private static final float GLASS_MIN_RMS = 0.045f;
     private static final float GLASS_MIN_PEAK = 0.35f;
     private static final float GLASS_MIN_CONF = 0.38f;
     private static final long GLASS_COOLDOWN_MS = 5000L;
 
     private static final float SUSTAINED_MIN_CONF = 0.35f; // baby-cry, fire-alarm (~2.93s continuous)
-    private static final int SUSTAINED_CONSECUTIVE = 5;
-    private static final float SHORT_MIN_CONF = 0.42f;     // doorbell, vehicle-horn (~1.46s)
-    private static final int SHORT_CONSECUTIVE = 2;
+    private static final int SUSTAINED_CONSECUTIVE = 6;    // 0.975 + 5*0.39 = 2.925s
+    private static final float HORN_MIN_CONF = 0.40f;      // vehicle-horn (~1.37s)
+    private static final int HORN_CONSECUTIVE = 2;
+    private static final float DOORBELL_MIN_CONF = 0.34f;  // catches brief chimes (< 1s) immediately
+    private static final int DOORBELL_CONSECUTIVE = 1;
 
     private static final long COOLDOWN_MS = 5000L;
+    private static final long DOORBELL_TIMEOUT_MS = 15_000L;
 
     private static final int SPEECH_INDEX = 0;
     private static final int MUSIC_INDEX = 132;
     private static final int SILENCE_INDEX = 494;
 
     private static final Map<Integer, String> YAMNET_CATEGORY_MAP = new HashMap<>();
+    private static final Map<Integer, Float> YAMNET_CATEGORY_WEIGHTS = new HashMap<>();
     private static final Set<Integer> GLASS_BREAK_INDICES = new HashSet<>();
 
     static {
@@ -87,9 +92,13 @@ public class SoundMonitorService extends Service {
         YAMNET_CATEGORY_MAP.put(20, "baby-cry");
         YAMNET_CATEGORY_MAP.put(21, "baby-cry");
         YAMNET_CATEGORY_MAP.put(22, "baby-cry");
-        // Doorbell
+        // Doorbell (ding-dong, electric buzzer, chime, bell)
         YAMNET_CATEGORY_MAP.put(349, "doorbell");
         YAMNET_CATEGORY_MAP.put(350, "doorbell");
+        YAMNET_CATEGORY_MAP.put(195, "doorbell"); YAMNET_CATEGORY_WEIGHTS.put(195, 0.85f); // Bell
+        YAMNET_CATEGORY_MAP.put(200, "doorbell"); YAMNET_CATEGORY_WEIGHTS.put(200, 0.80f); // Chime
+        YAMNET_CATEGORY_MAP.put(392, "doorbell"); YAMNET_CATEGORY_WEIGHTS.put(392, 0.85f); // Buzzer
+        YAMNET_CATEGORY_MAP.put(477, "doorbell"); YAMNET_CATEGORY_WEIGHTS.put(477, 0.85f); // Ding
         // Vehicle Horn
         YAMNET_CATEGORY_MAP.put(302, "vehicle-horn");
         YAMNET_CATEGORY_MAP.put(312, "vehicle-horn");
@@ -352,7 +361,7 @@ public class SoundMonitorService extends Service {
                 }
                 float windowRms = (float) Math.sqrt(sumSq / WINDOW_SAMPLES);
 
-                if (windowRms < MIN_CHUNK_RMS && maxAbs < GLASS_MIN_PEAK) {
+                if (windowRms < MIN_CHUNK_RMS && maxAbs < MIN_DOORBELL_PEAK) {
                     lastStreakId = null;
                     streakCount = 0;
                     continue;
@@ -412,8 +421,9 @@ public class SoundMonitorService extends Service {
 
                 String mapped = YAMNET_CATEGORY_MAP.get(idx);
                 if (mapped != null) {
+                    float weight = YAMNET_CATEGORY_WEIGHTS.containsKey(idx) ? YAMNET_CATEGORY_WEIGHTS.get(idx) : 1.0f;
                     float prev = catScores.containsKey(mapped) ? catScores.get(mapped) : 0f;
-                    catScores.put(mapped, Math.min(1.0f, prev + score));
+                    catScores.put(mapped, Math.min(1.0f, prev + score * weight));
                 }
             }
 
@@ -499,30 +509,44 @@ public class SoundMonitorService extends Service {
     }
 
     private float getMinConfidence(String soundId) {
-        if ("doorbell".equals(soundId) || "vehicle-horn".equals(soundId)) {
-            return SHORT_MIN_CONF;
+        if ("doorbell".equals(soundId)) {
+            return DOORBELL_MIN_CONF;
+        }
+        if ("vehicle-horn".equals(soundId)) {
+            return HORN_MIN_CONF;
         }
         return SUSTAINED_MIN_CONF;
     }
 
     private int getRequiredConsecutiveWindows(String soundId) {
-        if ("doorbell".equals(soundId) || "vehicle-horn".equals(soundId)) {
-            return SHORT_CONSECUTIVE;
+        if ("doorbell".equals(soundId)) {
+            return DOORBELL_CONSECUTIVE;
+        }
+        if ("vehicle-horn".equals(soundId)) {
+            return HORN_CONSECUTIVE;
         }
         return SUSTAINED_CONSECUTIVE;
+    }
+
+    private long getTimeoutMs(String soundId) {
+        if ("doorbell".equals(soundId)) {
+            return DOORBELL_TIMEOUT_MS;
+        }
+        return AlertVibrationHelper.DEFAULT_TIMEOUT_MS;
     }
 
     private long[] getVibrationPattern(String soundId) {
         switch (soundId) {
             case "fire-alarm":
-                return new long[] { 500, 150, 500, 150, 500, 150, 700 };
+                return new long[] { 600, 120, 600, 120, 600, 120, 900 };
             case "baby-cry":
-                return new long[] { 350, 150, 350, 150, 350 };
+                return new long[] { 320, 140, 320, 140, 320 };
             case "vehicle-horn":
-                return new long[] { 400, 120, 400, 120, 400 };
+                return new long[] { 450, 100, 750 };
             case "doorbell":
             default:
-                return new long[] { 250, 120, 250, 120, 400 };
+                // Distinct crisp "ding-dong" double-tap pulse for doorbell
+                return new long[] { 180, 90, 180, 320, 180, 90, 380 };
         }
     }
 
@@ -545,12 +569,13 @@ public class SoundMonitorService extends Service {
         running = false;
         SoundMonitorState.setMonitoring(false);
 
+        long timeoutMs = getTimeoutMs(soundId);
         AlertVibrationHelper.startRepeating(
                 this,
                 getVibrationPattern(soundId),
-                AlertVibrationHelper.DEFAULT_TIMEOUT_MS
+                timeoutMs
         );
-        postCategoryAlertNotification(soundId, confidence);
+        postCategoryAlertNotification(soundId, confidence, timeoutMs);
         SoundMonitorState.recordAndEmitAlert(soundId, confidence, timestamp);
 
         // Stop recording hardware cleanly after firing alert so it stays off until user restarts
@@ -611,7 +636,7 @@ public class SoundMonitorService extends Service {
                 .build();
     }
 
-    private void postCategoryAlertNotification(String soundId, float confidence) {
+    private void postCategoryAlertNotification(String soundId, float confidence, long timeoutMs) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
 
@@ -628,7 +653,8 @@ public class SoundMonitorService extends Service {
         );
 
         String title = getAlertTitle(soundId);
-        String body = String.format("Confidence %d%% — Tap Dismiss to stop vibration (auto-stops in 60s).", Math.round(confidence * 100));
+        long timeoutSec = Math.max(1L, timeoutMs / 1000L);
+        String body = String.format("Confidence %d%% — Tap Dismiss to stop vibration (auto-stops in %ds).", Math.round(confidence * 100), timeoutSec);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ALERT)
                 .setContentTitle(title)
@@ -639,7 +665,7 @@ public class SoundMonitorService extends Service {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setAutoCancel(false)
-                .setTimeoutAfter(AlertVibrationHelper.DEFAULT_TIMEOUT_MS)
+                .setTimeoutAfter(timeoutMs)
                 .setContentIntent(openPi)
                 .setDeleteIntent(dismissPi)
                 .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Dismiss", dismissPi);

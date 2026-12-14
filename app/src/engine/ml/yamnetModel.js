@@ -6,7 +6,8 @@
  */
 
 export const DEFAULT_MODEL_URL = '/models/yamnet/model.json';
-export const MIN_CHUNK_RMS = 0.015;
+export const MIN_CHUNK_RMS = 0.010;
+export const MIN_DOORBELL_PEAK = 0.08;
 export const GLASS_BREAK_MIN_RMS = 0.045;
 export const GLASS_BREAK_MIN_PEAK = 0.35;
 export const GLASS_BREAK_MIN_CONFIDENCE = 0.38;
@@ -23,9 +24,13 @@ const NUM_YAMNET_CLASSES = 521;
  * @type {Readonly<Record<number, 'doorbell' | 'baby-cry' | 'vehicle-horn' | 'fire-alarm'>>}
  */
 export const YAMNET_CLASS_MAP = Object.freeze({
-  // Doorbell
+  // Doorbell / chime / buzzer
+  195: 'doorbell', // Bell
+  200: 'doorbell', // Chime
   349: 'doorbell', // Doorbell
   350: 'doorbell', // Ding-dong
+  392: 'doorbell', // Buzzer
+  477: 'doorbell', // Ding
 
   // Baby Cry / Infant Distress
   19: 'baby-cry', // Crying, sobbing
@@ -46,6 +51,13 @@ export const YAMNET_CLASS_MAP = Object.freeze({
   391: 'fire-alarm', // Civil defense siren
   393: 'fire-alarm', // Smoke detector
   394: 'fire-alarm', // Fire alarm
+});
+
+export const YAMNET_CLASS_WEIGHTS = Object.freeze({
+  195: 0.85,
+  200: 0.80,
+  392: 0.85,
+  477: 0.85,
 });
 
 /**
@@ -136,9 +148,10 @@ export function mapYamnetScores(scores) {
       if (idx >= stride) continue;
       const score = scores[offset + idx];
       if (typeof score === 'number' && Number.isFinite(score) && score > 0) {
+        const weight = YAMNET_CLASS_WEIGHTS[idx] ?? 1;
         scoresByCategory[soundId] = Math.min(
           1,
-          (scoresByCategory[soundId] || 0) + score,
+          (scoresByCategory[soundId] || 0) + score * weight,
         );
       }
     }
@@ -296,7 +309,7 @@ export function createYamnetClassifier({ modelUrl = DEFAULT_MODEL_URL, tf } = {}
     }
     const rms = computeRms(chunk);
     const peak = computePeak(chunk);
-    if (rms < MIN_CHUNK_RMS && peak < GLASS_BREAK_MIN_PEAK) {
+    if (rms < MIN_CHUNK_RMS && peak < MIN_DOORBELL_PEAK) {
       return null;
     }
 

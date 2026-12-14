@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlashOverlay } from '../../components/alerts/FlashOverlay';
 import { ActionButton } from '../../components/buttons/ActionButton';
@@ -17,6 +17,7 @@ import { getSanketAlertPlugin } from '../../services/notifications/sanketAlertBr
 export function AlertDetectedPage() {
   const { activeAlert, dismissAlert, settings, navigate } = useApp();
   const { t } = useTranslation();
+  const [remainingSec, setRemainingSec] = useState<number>(0);
 
   useEffect(() => {
     if (!activeAlert) {
@@ -26,6 +27,15 @@ export function AlertDetectedPage() {
 
     let cancelled = false;
     const category = getSoundCategoryConfig(activeAlert.soundId);
+    const timeoutMs = category.vibrationTimeoutMs ?? ALERT_VIBRATION_TIMEOUT_MS;
+    const endAt = activeAlert.detectedAt + timeoutMs;
+
+    const syncCountdown = () => {
+      const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      setRemainingSec(left);
+    };
+    syncCountdown();
+    const tick = window.setInterval(syncCountdown, 1000);
 
     const startFeedback = async () => {
       if (!settings.vibrationAlerts || !isVibrationSupported()) {
@@ -43,10 +53,7 @@ export function AlertDetectedPage() {
         }
       }
       if (!cancelled) {
-        triggerAlertVibration(
-          category.vibrationPattern,
-          ALERT_VIBRATION_TIMEOUT_MS,
-        );
+        triggerAlertVibration(category.vibrationPattern, timeoutMs);
       }
     };
 
@@ -54,6 +61,7 @@ export function AlertDetectedPage() {
 
     return () => {
       cancelled = true;
+      window.clearInterval(tick);
       stopVibration();
     };
   }, [activeAlert, navigate, settings.vibrationAlerts]);
@@ -164,9 +172,9 @@ export function AlertDetectedPage() {
                 {t('alertDetected.visualFlashOn')}
               </span>
             )}
-            {settings.vibrationAlerts && isVibrationSupported() && (
+            {settings.vibrationAlerts && isVibrationSupported() && remainingSec > 0 && (
               <span className="status-badge status-badge--neutral">
-                {t('alertDetected.vibrationActive')}
+                {t('alertDetected.vibrationActive')} ({remainingSec}s)
               </span>
             )}
           </div>

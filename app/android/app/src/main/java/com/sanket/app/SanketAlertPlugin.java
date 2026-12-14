@@ -189,6 +189,27 @@ public class SanketAlertPlugin extends Plugin implements SoundMonitorState.Liste
     }
 
     @PluginMethod
+    public void updateEnabledSounds(PluginCall call) {
+        JSArray soundsArr = call.getArray("enabledSounds");
+        java.util.HashSet<String> enabled = new java.util.HashSet<>();
+        if (soundsArr != null) {
+            for (int i = 0; i < soundsArr.length(); i++) {
+                try {
+                    String s = soundsArr.getString(i);
+                    if (s != null && !s.isEmpty()) {
+                        enabled.add(s);
+                    }
+                } catch (JSONException ignored) {
+                }
+            }
+        }
+        SoundMonitorState.setEnabledSounds(enabled);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void consumePendingAlert(PluginCall call) {
         SoundMonitorState.AlertRecord record = SoundMonitorState.consumePendingAlert();
         JSObject ret = new JSObject();

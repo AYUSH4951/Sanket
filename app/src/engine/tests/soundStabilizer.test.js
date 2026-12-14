@@ -51,7 +51,7 @@ describe('ml/soundStabilizer', () => {
     });
   });
 
-  it('requires ~2.9s (5 consecutive windows) for baby-cry and fire-alarm, and 2 windows for doorbell/horn', () => {
+  it('requires ~2.9s (5 consecutive windows) for baby-cry and fire-alarm, and 1 window for brief doorbells', () => {
     let time = 1000;
     const stab = createSoundStabilizer({ now: () => time });
 
@@ -65,12 +65,11 @@ describe('ml/soundStabilizer', () => {
       source: 'model',
     });
 
-    // Doorbell below 0.42 is ignored; 2 windows >= 0.42 triggers
-    expect(stab.push({ soundId: 'doorbell', confidence: 0.38 })).toBeNull();
-    expect(stab.push({ soundId: 'doorbell', confidence: 0.45 })).toBeNull();
-    expect(stab.push({ soundId: 'doorbell', confidence: 0.46 })).toEqual({
+    // Brief doorbell below 0.34 is ignored; 1 window >= 0.34 triggers immediately
+    expect(stab.push({ soundId: 'doorbell', confidence: 0.30 })).toBeNull();
+    expect(stab.push({ soundId: 'doorbell', confidence: 0.36 })).toEqual({
       soundId: 'doorbell',
-      confidence: 0.46,
+      confidence: 0.36,
       timestamp: 1000,
       source: 'model',
     });

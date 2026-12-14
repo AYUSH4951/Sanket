@@ -28,6 +28,7 @@ export interface SoundCategoryConfig {
   guidanceKey: string;
   severity: AlertSeverity;
   vibrationPattern: number[];
+  vibrationTimeoutMs?: number;
 }
 
 export interface DetectedAlert {

@@ -121,6 +121,20 @@ export async function isBackgroundMonitoringActive(): Promise<boolean> {
   return activeSession !== null;
 }
 
+export async function updateMonitoringSounds(
+  selectedSounds: SoundCategoryId[],
+): Promise<void> {
+  const plugin = getSanketAlertPlugin();
+  if (plugin) {
+    await plugin
+      .updateEnabledSounds({ enabledSounds: [...selectedSounds] })
+      .catch(() => {});
+  }
+  if (activeSession) {
+    activeSession.selectedSounds = [...selectedSounds];
+  }
+}
+
 export async function requestMicrophonePermission(): Promise<void> {
   const plugin = getSanketAlertPlugin();
   if (plugin) {

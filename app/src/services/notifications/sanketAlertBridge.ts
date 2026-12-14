@@ -20,6 +20,9 @@ export interface SanketAlertPlugin {
   }): Promise<{ started: boolean }>;
   stopMonitoring(): Promise<{ stopped: boolean }>;
   isMonitoring(): Promise<{ monitoring: boolean }>;
+  updateEnabledSounds(options: {
+    enabledSounds: SoundCategoryId[];
+  }): Promise<{ ok: boolean }>;
   consumePendingAlert(): Promise<NativePendingAlert>;
   triggerAlertVibration(options: {
     pattern: number[];
