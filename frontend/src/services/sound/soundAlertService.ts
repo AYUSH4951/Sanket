@@ -52,7 +52,7 @@ export function isMicrophoneSupported(): boolean {
 
 export async function requestMicrophonePermission(): Promise<void> {
   if (!isMicrophoneSupported()) {
-    throw new Error('Microphone access is not supported in this browser.');
+    throw new Error('errors.media.micUnsupported');
   }
   let stream: MediaStream | null = null;
   try {
@@ -86,7 +86,7 @@ export async function startListening(
   stopListening();
 
   if (!isMicrophoneSupported()) {
-    throw new Error('Microphone access is not supported in this browser.');
+    throw new Error('errors.media.micUnsupported');
   }
 
   let stream: MediaStream;
@@ -95,7 +95,7 @@ export async function startListening(
       audio: {
         echoCancellation: false,
         noiseSuppression: false,
-        autoGainControl: true,
+        autoGainControl: false,
       },
       video: false,
     });
@@ -112,7 +112,7 @@ export async function startListening(
     for (const track of stream.getTracks()) {
       track.stop();
     }
-    throw new Error('Web Audio API is not supported in this browser.');
+    throw new Error('errors.media.webAudioUnsupported');
   }
 
   const audioContext = new AudioCtx();

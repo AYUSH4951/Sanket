@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Icon } from '../common/Icon';
 
 interface TopBarProps {
@@ -13,9 +14,11 @@ export function TopBar({
   title,
   subtitle,
   onBack,
-  backLabel = 'Back',
+  backLabel,
   rightSlot,
 }: TopBarProps) {
+  const { t } = useTranslation();
+
   return (
     <header className="top-bar">
       <div className="top-bar__left">
@@ -24,7 +27,7 @@ export function TopBar({
             type="button"
             className="icon-btn icon-btn--compact"
             onClick={onBack}
-            aria-label={backLabel}
+            aria-label={backLabel ?? t('common.back')}
           >
             <Icon name="arrow-left" size={22} />
           </button>

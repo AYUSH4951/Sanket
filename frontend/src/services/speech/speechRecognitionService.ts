@@ -91,14 +91,14 @@ export function isSpeechRecognitionSupported(): boolean {
 function mapSpeechError(code: string): string {
   switch (code) {
     case 'network':
-      return 'Speech recognition needs internet';
+      return 'errors.speech.network';
     case 'not-allowed':
     case 'service-not-allowed':
-      return 'Microphone permission was denied or blocked by browser settings.';
+      return 'errors.speech.permissionDenied';
     case 'audio-capture':
-      return 'No microphone found or it is in use';
+      return 'errors.speech.audioCapture';
     default:
-      return 'Speech recognition encountered an issue. Please try again.';
+      return 'errors.speech.generic';
   }
 }
 
@@ -107,9 +107,7 @@ export function startSpeechRecognitionSession(
 ): SpeechSessionHandle {
   const Constructor = getSpeechRecognitionConstructor();
   if (!Constructor) {
-    throw new Error(
-      'Speech-to-Text is not supported in this browser. Try Chrome or Edge on Android or Desktop.',
-    );
+    throw new Error('errors.speech.unsupported');
   }
 
   // Ensure no Alert Mode mic stream or AudioContext remains open before starting STT.
@@ -218,10 +216,7 @@ export function startSpeechRecognitionSession(
 
       if (immediateEndCount >= MAX_IMMEDIATE_ENDS) {
         manuallyStopped = true;
-        callbacks.onError(
-          'Speech recognition ended repeatedly. Tap Start Listening to try again.',
-          'restart-loop',
-        );
+        callbacks.onError('errors.speech.restartLoop', 'restart-loop');
         callbacks.onStateChange(false);
         return;
       }

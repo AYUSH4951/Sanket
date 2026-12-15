@@ -47,6 +47,22 @@ describe('ml/audioChunker', () => {
     expect(chunks[1].length).toBe(15600);
   });
 
+  it('supports 50% overlapping windows with hopSize=7800', () => {
+    const chunks = [];
+    const acc = createChunkAccumulator({
+      targetSampleRate: TARGET_SAMPLE_RATE,
+      windowSize: WINDOW_SAMPLES,
+      hopSize: 7800,
+      onChunk: (chunk) => chunks.push(chunk),
+    });
+
+    // Feed 1.5s at 16 kHz (24000 samples): 1st at 15600, remaining 16200 >= 15600 -> 2nd window
+    acc.push(new Float32Array(24000), TARGET_SAMPLE_RATE);
+    expect(chunks).toHaveLength(2);
+    expect(chunks[0].length).toBe(15600);
+    expect(chunks[1].length).toBe(15600);
+  });
+
   it('connects downstream of analyser and cleans up on teardown', () => {
     const processor = {
       connect: vi.fn(),

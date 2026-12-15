@@ -9,6 +9,8 @@ import type {
  * Teammates can call `registerSignModelPredictor(fn)` once their TFLite / ONNX / MediaPipe model loads.
  */
 let registeredPredictor: SignModelPredictor | null = null;
+let registeredUndo: (() => void) | null = null;
+let registeredReset: (() => void) | null = null;
 
 export const DEMO_ISL_SIGNS: ReadonlyArray<{
   label: string;
@@ -25,6 +27,22 @@ export function registerSignModelPredictor(
   predictor: SignModelPredictor | null,
 ): void {
   registeredPredictor = predictor;
+}
+
+export function registerSignControls(controls: {
+  undo?: () => void;
+  reset?: () => void;
+}): void {
+  registeredUndo = controls.undo ?? null;
+  registeredReset = controls.reset ?? null;
+}
+
+export function undoLastSignWord(): void {
+  registeredUndo?.();
+}
+
+export function clearSignSession(): void {
+  registeredReset?.();
 }
 
 export function isSignModelConnected(): boolean {
@@ -53,7 +71,5 @@ export async function predictSign(
     };
   }
 
-  throw new Error(
-    'ISL recognition model is not connected yet. Use Demo Mode samples to preview sign output.',
-  );
+  throw new Error('errors.sign.modelNotConnected');
 }

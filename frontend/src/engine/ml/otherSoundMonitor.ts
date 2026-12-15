@@ -1,6 +1,6 @@
-export const LOUD_RMS_THRESHOLD = 0.08;
-export const SUSTAINED_LOUD_MS = 300;
-export const HIGH_CENTROID_HZ = 2000;
+export const LOUD_RMS_THRESHOLD = 0.035;
+export const SUSTAINED_LOUD_MS = 200;
+export const HIGH_CENTROID_HZ = 1800;
 export const NOTICE_COOLDOWN_MS = 4000;
 
 export type SoundBrightness = 'high' | 'normal';

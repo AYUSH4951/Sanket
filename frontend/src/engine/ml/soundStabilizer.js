@@ -1,21 +1,25 @@
 import { createStabilizer } from '../core/stabilizer.js';
 
+export const MIN_CONFIDENCE = 0.30;
+export const CONSECUTIVE_WINDOWS = 2;
+export const COOLDOWN_MS = 5000;
+
 /**
  * Sound-detection stabilizer built on `engine/core/stabilizer.js`.
  * Filters candidates by `selectedSounds`, confidence threshold, consecutive
  * matching windows, and per-sound cooldown, emitting `SoundDetectionEvent` objects.
  *
  * @param {object} [options]
- * @param {number} [options.minConfidence=0.35]
- * @param {number} [options.consecutive=3]
+ * @param {number} [options.minConfidence=0.30]
+ * @param {number} [options.consecutive=2]
  * @param {number} [options.cooldownMs=5000]
  * @param {() => number} [options.now]
  * @param {string[]} [options.selectedSounds]
  */
 export function createSoundStabilizer({
-  minConfidence = 0.35,
-  consecutive = 3,
-  cooldownMs = 5000,
+  minConfidence = MIN_CONFIDENCE,
+  consecutive = CONSECUTIVE_WINDOWS,
+  cooldownMs = COOLDOWN_MS,
   now = () => Date.now(),
   selectedSounds,
 } = {}) {

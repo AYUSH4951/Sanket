@@ -1,4 +1,18 @@
 # PROGRESS (single handoff & source of truth)
+## HANDOFF (i18n / Hindi)
+Branch: ISL-app (work in progress, do NOT merge to main yet)
+Progress: all 5 parts of the multilingual (English & Hindi) task are complete.
+Plan, in order: (1) i18n setup + shared components, (2) Splash, Home, TalkMode, Settings,
+(3) SignToSpeech, SpeechToText, QuickPhrases, (4) AlertMode, AlertDetected + data files
+(soundCategories, phrases) + service error messages, (5) sign-word Hindi mapping, TTS fallback
+notice, long-text layout check, Hindi review file.
+Done so far: parts 1 through 5 (shared components + `BrandLogo` + `SignDebugOverlay`, all 10 pages including `TypeToTalkPage`, `languages.ts`, service error keys + `resolveServiceError`, STT language-follow note, Hindi TTS voice fallback notice, JSON `signWords` mapping for ASL/ISL with fallback, CSS wrapping/flex-wrap adjustments, `docs/HINDI_REVIEW.md`).
+Not done: manual visual QA at 360px width, airplane-mode QA, and native-speaker review of `docs/HINDI_REVIEW.md` before merging to `main`.
+Build status at handoff: pass (`npm run lint`, `npm run build`, `npm test` — 15 files, 57 tests).
+Next action: verify every screen in Hindi at 360px width, run airplane-mode test, and complete native-speaker review using `docs/HINDI_REVIEW.md` before merging `ISL-app` to `main`.
+Merge to main only after: build + tests pass, every screen checked in Hindi, 360 px width
+checked, airplane-mode test, and Hindi text reviewed by a native speaker.
+
 
 ## Resume protocol
 Read AGENTS.md, CONTEXT.md, docs/PROGRESS.md. Continue from Next action. One task at a time.
@@ -6,7 +20,7 @@ After each task: run npm test and npm run build in frontend/, tick PROGRESS.md, 
 action, commit. If credits/tokens may run out, commit a working stub first.
 
 ## Next action
-> Run live device QA on Alert Mode (doorbell, baby cry, vehicle horn, fire alarm) and Sign-to-Speech WebSocket server, and evaluate Capacitor native wrapper if screen-off background mic monitoring is required.
+> Verify every screen in Hindi at 360px width and in airplane mode, and complete native-speaker review of `docs/HINDI_REVIEW.md` before merging `ISL-app` to `main` (alongside live device QA on Alert Mode and Sign-to-Speech).
 
 ## Status
 | ID | Task | Status | Notes |
@@ -26,6 +40,8 @@ action, commit. If credits/tokens may run out, commit a working stub first.
 | R4c | Airplane-mode test notes | done | Documented offline PWA verification steps and capabilities in root `README.md` |
 | R5 | README + demo script | done | Updated root `README.md` with backend/frontend setup, demo flow, and offline notes |
 | R6 | Custom Quick Phrases + Type & Reply | done | `customPhrasesService.ts`, upgraded `QuickPhrasesPage.tsx` (create/pin/delete), and `TypeToTalkPage.tsx` (Type to Speak + Listener Reply) + 3 unit tests |
+| SND-FIX | Smoother meter & better sound detection | done | `meterSmoother.ts`, `autoGainControl: false`, `normalizePeak`, TF backend/warmup, `MIN_CONFIDENCE=0.30`, `CONSECUTIVE_WINDOWS=2`, `DEBUG` flag (54 tests passing) |
+| I18N | Bilingual English & Hindi (`i18next`) | done | All pages (`TypeToTalkPage` incl.), shared components, `languages.ts`, service error keys, STT note, Hindi TTS fallback notice, JSON `signWords`, CSS wrapping, `docs/HINDI_REVIEW.md` (57 tests passing) |
 
 ## Decisions log
 - `frontend/` (Payal, TypeScript, `services/*`) is the product; `engine/` (`frontend/src/engine/`) provides parts only.

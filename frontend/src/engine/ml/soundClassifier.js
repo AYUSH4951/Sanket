@@ -68,26 +68,32 @@ export function createSoundClassifier({
       }, ANALYSER_POLL_MS);
     }
 
+    let isClassifying = false;
     const disconnect = connectChunker({
       analyser,
       sampleRate,
       hopSize: 7800,
       onChunk: async (chunk) => {
-        if (stopped) return;
-        const candidate = await model.classify(chunk);
-        if (stopped || !candidate) return;
+        if (stopped || isClassifying) return;
+        isClassifying = true;
+        try {
+          const candidate = await model.classify(chunk);
+          if (stopped || !candidate) return;
 
-        const event = stabilizer.push(candidate);
-        if (!event) return;
+          const event = stabilizer.push(candidate);
+          if (!event) return;
 
-        if (selectedSet.has(event.soundId)) {
-          onDetect(event);
-        } else if (onOtherSound) {
-          const label = SOUND_LABELS[event.soundId] ?? event.soundId;
-          const notice = otherTracker.tryCategoryOff(event.soundId, label);
-          if (notice) {
-            onOtherSound(notice);
+          if (selectedSet.has(event.soundId)) {
+            onDetect(event);
+          } else if (onOtherSound) {
+            const label = SOUND_LABELS[event.soundId] ?? event.soundId;
+            const notice = otherTracker.tryCategoryOff(event.soundId, label);
+            if (notice) {
+              onOtherSound(notice);
+            }
           }
+        } finally {
+          isClassifying = false;
         }
       },
     });
